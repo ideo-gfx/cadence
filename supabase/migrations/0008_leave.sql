@@ -259,3 +259,6 @@ grant execute on function public.cancel_leave(uuid) to authenticated, service_ro
 -- apply_leave runs only from the functions above.
 revoke execute on function public.apply_leave(uuid) from public, anon, authenticated;
 grant execute on function public.apply_leave(uuid) to service_role;
+
+-- Tell Supabase's API about the new tables and functions straight away.
+notify pgrst, 'reload schema';

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient, getProfile } from "@/lib/supabase/server";
-import { LEAVE_TYPES, type LeaveType } from "@/lib/leave";
+import { LEAVE_TYPES, SETUP_MESSAGE, isMissingSetup, type LeaveType } from "@/lib/leave";
 import { isIsoDate } from "@/lib/workday";
 
 export type ActionState = { ok: boolean; message: string } | null;
@@ -35,7 +35,7 @@ export async function requestLeave(_prev: ActionState, form: FormData): Promise<
       p_half: half,
       p_reason: String(form.get("reason") ?? "").trim(),
     });
-    if (error) return { ok: false, message: error.message };
+    if (error) return { ok: false, message: isMissingSetup(error) ? SETUP_MESSAGE : error.message };
     return done(data?.state === "approved" ? "Leave booked." : "Sent to your manager for approval.");
   } catch (e) {
     return fail(e);
@@ -47,7 +47,7 @@ export async function reviewLeave(id: string, approve: boolean, note: string): P
     if (!approve && !note.trim()) return { ok: false, message: "Say why you're declining it." };
     const supabase = await createClient();
     const { error } = await supabase.rpc("review_leave", { p_id: id, p_approve: approve, p_note: note.trim() });
-    if (error) return { ok: false, message: error.message };
+    if (error) return { ok: false, message: isMissingSetup(error) ? SETUP_MESSAGE : error.message };
     return done(approve ? "Approved." : "Declined.");
   } catch (e) {
     return fail(e);
@@ -58,7 +58,7 @@ export async function cancelLeave(id: string): Promise<ActionState> {
   try {
     const supabase = await createClient();
     const { error } = await supabase.rpc("cancel_leave", { p_id: id });
-    if (error) return { ok: false, message: error.message };
+    if (error) return { ok: false, message: isMissingSetup(error) ? SETUP_MESSAGE : error.message };
     return done("Cancelled.");
   } catch (e) {
     return fail(e);
@@ -74,7 +74,7 @@ export async function addHoliday(_prev: ActionState, form: FormData): Promise<Ac
     if (!isIsoDate(date) || !name) return { ok: false, message: "Enter a date and a name." };
     const supabase = await createClient();
     const { error } = await supabase.from("holidays").upsert({ holiday_date: date, name });
-    if (error) return { ok: false, message: error.message };
+    if (error) return { ok: false, message: isMissingSetup(error) ? SETUP_MESSAGE : error.message };
     return done(`Added ${name}.`);
   } catch (e) {
     return fail(e);
@@ -85,7 +85,7 @@ export async function removeHoliday(date: string): Promise<ActionState> {
   try {
     const supabase = await createClient();
     const { error } = await supabase.from("holidays").delete().eq("holiday_date", date);
-    if (error) return { ok: false, message: error.message };
+    if (error) return { ok: false, message: isMissingSetup(error) ? SETUP_MESSAGE : error.message };
     return done("Removed.");
   } catch (e) {
     return fail(e);
@@ -105,7 +105,7 @@ export async function updatePolicy(_prev: ActionState, form: FormData): Promise<
         .from("leave_policy")
         .update({ days_per_year: days, updated_at: new Date().toISOString() })
         .eq("leave_type", type);
-      if (error) return { ok: false, message: error.message };
+      if (error) return { ok: false, message: isMissingSetup(error) ? SETUP_MESSAGE : error.message };
     }
     return done("Allowances saved.");
   } catch (e) {

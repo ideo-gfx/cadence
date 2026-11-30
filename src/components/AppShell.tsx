@@ -34,6 +34,8 @@ export function AppHeader({ profile }: { profile: Profile }) {
             <NavLink href="/team">Team</NavLink>
           )}
           {profile.role !== "executive" && profile.is_admin && <NavLink href="/reports">Reports</NavLink>}
+          <NavLink href="/leave">Leave</NavLink>
+          {(profile.role !== "employee" || profile.is_admin) && <NavLink href="/insights">Insights</NavLink>}
           {profile.leads_projects && <NavLink href="/project-review">Project review</NavLink>}
           {canEditProjects(profile) && <NavLink href="/projects">Projects</NavLink>}
           {(profile.is_admin || profile.role === "manager") && <NavLink href="/access">Access</NavLink>}

@@ -15,6 +15,7 @@ import {
   type DayStatus,
   type TaskStatus,
 } from "@/lib/workday";
+import { treeBelow } from "@/lib/team";
 import { TeamDay, type PersonDay } from "./review";
 
 type DayRow = {
@@ -43,19 +44,6 @@ const DAY_FIELDS =
 
 type Scope = "mine" | "team" | "all";
 const scopeLabel: Record<Scope, string> = { mine: "To review", team: "Whole team", all: "Everyone" };
-
-/** Everyone below `rootId` in the reporting tree, from the profiles we can see. */
-function treeBelow(rootId: string, people: Profile[]) {
-  const below = new Set<string>();
-  let frontier = [rootId];
-  while (frontier.length) {
-    const next = people.filter((p) => p.manager_id && frontier.includes(p.manager_id) && !below.has(p.id));
-    next.forEach((p) => below.add(p.id));
-    frontier = next.map((p) => p.id);
-  }
-  below.delete(rootId);
-  return below;
-}
 
 export default async function TeamPage({
   searchParams,
@@ -117,6 +105,14 @@ export default async function TeamPage({
       .in("user_id", reviewable.map((p) => p.id)),
   ]);
   const queueCount = queueData?.length ?? 0;
+  // Leave requests waiting for me (the table comes from migration 0008).
+  const { count: leaveWaiting } = reviewable.length
+    ? await supabase
+        .from("leave_requests")
+        .select("id", { count: "exact", head: true })
+        .eq("state", "pending")
+        .in("user_id", reviewable.map((p) => p.id))
+    : { count: 0 };
 
   // Who someone reports to, when it isn't obvious (skip-level or a team I'm covering).
   const subtitleFor = (p: Profile) =>
@@ -225,6 +221,13 @@ export default async function TeamPage({
             : `Reviewing ${formatDay(date, { weekday: "long", day: "numeric", month: "long" })}.`
       }
     >
+      {(leaveWaiting ?? 0) > 0 && (
+        <p className="-mt-4 mb-6 text-sm text-fg">
+          <Link href="/leave" className="font-medium text-link hover:underline">
+            {leaveWaiting} leave request{leaveWaiting === 1 ? "" : "s"} waiting for you
+          </Link>
+        </p>
+      )}
       {backupNames.length > 0 && (
         <p className="-mt-4 mb-6 text-sm text-fg-secondary">
           You&apos;re the backup approver for {backupNames.join(" and ")}&apos;s team today.

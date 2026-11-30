@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { Card, EmptyState, Eyebrow, cx } from "@/components/ui";
-import { formatDays, leaveTypeLabel, type LeaveState, type LeaveType } from "@/lib/leave";
+import { formatDays, isMissingSetup, leaveTypeLabel, type LeaveState, type LeaveType } from "@/lib/leave";
 import { canReviewDays, createClient, getProfile, type Profile } from "@/lib/supabase/server";
 import { addDays, formatDay, teamToday } from "@/lib/workday";
 import {
@@ -43,7 +43,7 @@ export default async function LeavePage() {
   const seesTeam = reviewer || profile.role !== "employee" || profile.is_admin;
 
   const supabase = await createClient();
-  const [{ data: balanceData }, { data: requestData }, { data: peopleData }, { data: holidayData }, { data: policyData }] =
+  const [{ data: balanceData }, { data: requestData, error: requestError }, { data: peopleData }, { data: holidayData }, { data: policyData }] =
     await Promise.all([
       logsDays ? supabase.rpc("leave_balance", { p_year: year }) : Promise.resolve({ data: [] }),
       // Row-level security returns my requests plus those I may see.
@@ -56,6 +56,19 @@ export default async function LeavePage() {
       supabase.from("holidays").select("holiday_date, name").gte("holiday_date", `${year}-01-01`).order("holiday_date"),
       profile.is_admin ? supabase.from("leave_policy").select("leave_type, days_per_year") : Promise.resolve({ data: [] }),
     ]);
+
+  // The leave tables come from migration 0008. Until it's run, say so plainly.
+  if (requestError && isMissingSetup(requestError)) {
+    return (
+      <AppShell title="Leave" description="Request time off and see what you have left this year.">
+        <EmptyState title="Leave isn't switched on yet">
+          {profile.is_admin
+            ? "Run supabase/migrations/0008_leave.sql once in the Supabase SQL Editor, then refresh this page."
+            : "An admin needs to finish a one-time setup. Ask them to switch on leave in Cadence."}
+        </EmptyState>
+      </AppShell>
+    );
+  }
 
   const balances = (balanceData ?? []) as Balance[];
   const requests = (requestData ?? []) as RequestRow[];

@@ -5,7 +5,7 @@ import { Badge, Button, Checkbox, Input, Notice, Select, cx } from "@/components
 import type { Profile } from "@/lib/supabase/server";
 import { addPerson, updatePerson, type ActionState } from "./actions";
 
-type Manager = { id: string; name: string };
+type Manager = { id: string; name: string; isManager: boolean };
 
 function RoleSelect({ value }: { value?: string }) {
   return (
@@ -21,11 +21,21 @@ function ManagerSelect({ managers, value }: { managers: Manager[]; value?: strin
   return (
     <Select name="manager_id" defaultValue={value ?? ""} aria-label="Reports to">
       <option value="">Reports to nobody</option>
-      {managers.map((m) => (
-        <option key={m.id} value={m.id}>
-          Reports to {m.name}
-        </option>
-      ))}
+      {[
+        { label: "Managers and leadership", list: managers.filter((m) => m.isManager) },
+        { label: "Others (become a manager when picked)", list: managers.filter((m) => !m.isManager) },
+      ].map(
+        (group) =>
+          group.list.length > 0 && (
+            <optgroup key={group.label} label={group.label}>
+              {group.list.map((m) => (
+                <option key={m.id} value={m.id}>
+                  Reports to {m.name}
+                </option>
+              ))}
+            </optgroup>
+          ),
+      )}
     </Select>
   );
 }

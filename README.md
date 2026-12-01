@@ -14,6 +14,7 @@ Stack: Next.js (App Router) · Supabase (Postgres + email sign-in) · Vercel · 
 - [x] Phase 4b: Manager permissions, backup approvers, project leads and task review (run `supabase/migrations/0007_manager_permissions.sql`)
 - [ ] Phase 6: Pilot with the IDEO Graphics team
 - [ ] Phase 7: Leave tracking and insights
+- [x] First sign-in: temporary passwords must be changed (run `supabase/migrations/0009_first_sign_in.sql`)
 
 ## Design
 

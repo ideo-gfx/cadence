@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Badge, Button, Checkbox, Input, Notice, Select, cx } from "@/components/ui";
 import type { Profile } from "@/lib/supabase/server";
 import { addPerson, updatePerson, type ActionState } from "./actions";
@@ -30,6 +30,35 @@ function ManagerSelect({ managers, value }: { managers: Manager[]; value?: strin
   );
 }
 
+/** A password box with a Generate button, for temporary passwords the admin shares. */
+function TempPassword({ name, required, placeholder }: { name: string; required?: boolean; placeholder: string }) {
+  const [value, setValue] = useState("");
+  const generate = () => {
+    // No look-alike characters (0/O, 1/l/I), so it's easy to read out or type.
+    const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const bytes = crypto.getRandomValues(new Uint32Array(12));
+    setValue(Array.from(bytes, (n) => chars[n % chars.length]).join(""));
+  };
+  return (
+    <div className="flex gap-2">
+      <Input
+        name={name}
+        type="text"
+        required={required}
+        minLength={8}
+        autoComplete="off"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder={placeholder}
+        aria-label={placeholder}
+      />
+      <Button type="button" variant="secondary" onClick={generate}>
+        Generate
+      </Button>
+    </div>
+  );
+}
+
 function Status({ state }: { state: ActionState }) {
   if (!state) return null;
   return <Notice tone={state.ok ? "success" : "danger"}>{state.message}</Notice>;
@@ -42,7 +71,7 @@ export function AddPersonForm({ managers }: { managers: Manager[] }) {
       <div className="grid gap-3 sm:grid-cols-2">
         <Input name="full_name" required placeholder="Full name" aria-label="Full name" />
         <Input name="email" type="email" required placeholder="name@company.com" aria-label="Email" />
-        <Input name="password" type="text" required minLength={8} autoComplete="off" placeholder="Starting password (8+ characters)" aria-label="Starting password" />
+        <TempPassword name="password" required placeholder="Temporary password (8+ characters)" />
         <RoleSelect />
         <ManagerSelect managers={managers} />
       </div>
@@ -63,6 +92,7 @@ export function PersonRow({ person, isSelf, managers }: { person: Profile; isSel
         <span className="text-sm font-medium text-fg">{person.email}</span>
         <span className="flex gap-1.5">
           {person.is_admin && <Badge tone="primary">Admin</Badge>}
+          {person.must_change_password && <Badge tone="secondary">Temporary password</Badge>}
           {!person.active && <Badge>Inactive</Badge>}
         </span>
       </div>
@@ -70,7 +100,9 @@ export function PersonRow({ person, isSelf, managers }: { person: Profile; isSel
         <Input name="full_name" defaultValue={person.full_name} placeholder="Full name" aria-label="Full name" />
         <RoleSelect value={person.role} />
         <ManagerSelect managers={managers} value={person.manager_id} />
-        <Input name="new_password" type="text" minLength={8} autoComplete="off" placeholder="New password (leave empty to keep)" className="sm:col-span-3" aria-label="New password" />
+        <div className="sm:col-span-3">
+          <TempPassword name="new_password" placeholder="New temporary password (leave empty to keep)" />
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-4">
         <Checkbox name="is_admin" defaultChecked={person.is_admin} disabled={isSelf} label="Admin" />

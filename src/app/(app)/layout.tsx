@@ -7,6 +7,8 @@ import { getProfile } from "@/lib/supabase/server";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const profile = await getProfile();
   if (!profile) redirect("/");
+  // A temporary password from an admin has to be replaced before anything else.
+  if (profile.must_change_password) redirect("/welcome");
   return (
     <div className="min-h-screen bg-page">
       <AppHeader profile={profile} />

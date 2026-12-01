@@ -26,7 +26,7 @@ export default async function PeoplePage() {
         <Eyebrow>Add a person</Eyebrow>
         <Card className="mt-3 p-5">
           <p className="mb-4 text-sm text-fg-secondary">
-            Set a starting password and share it with them. They sign in with their email and that password.
+            Give them a temporary password and share it with them. The first time they sign in, Cadence asks them to choose their own before they can carry on.
           </p>
           <AddPersonForm managers={managers} />
         </Card>

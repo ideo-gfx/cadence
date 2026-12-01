@@ -12,7 +12,7 @@ export function AppHeader({ profile }: { profile: Profile }) {
     <header className="sticky top-0 z-10 border-b border-line-subtle bg-page/85 backdrop-blur">
       {/* Two rows: logo and account on top, the menu below. The menu scrolls
           sideways when it doesn't fit, with no visible scrollbar. */}
-      <div className="mx-auto max-w-4xl px-4 sm:px-6">
+      <div className="w-full px-4 sm:px-6 lg:px-10">
         <div className="flex h-14 items-center gap-4">
           <Link href="/" className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-focus">
             <Logo />
@@ -59,7 +59,7 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   return (
-    <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+    <main className="w-full px-4 py-10 sm:px-6 lg:px-10">
       <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.01em] text-fg">{title}</h1>
       {description && <p className="mt-2 text-md text-fg-secondary">{description}</p>}
       <div className="mt-8">{children}</div>

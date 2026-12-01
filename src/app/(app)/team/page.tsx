@@ -16,7 +16,7 @@ import {
   type TaskStatus,
 } from "@/lib/workday";
 import { treeBelow } from "@/lib/team";
-import { TeamDay, type PersonDay } from "./review";
+import { TeamDay, type PersonDay, type WeekDay } from "./review";
 
 type DayRow = {
   id: string;
@@ -93,10 +93,17 @@ export default async function TeamPage({
         : visible.filter((p) => p.id !== profile.id);
   const ids = people.map((p) => p.id);
 
-  const [{ data: dayData }, { data: pendingData }, { data: queueData }] = await Promise.all([
+  const [{ data: dayData }, { data: weekData }, { data: pendingData }, { data: queueData }] = await Promise.all([
     view === "day"
       ? supabase.from("days").select(DAY_FIELDS).eq("work_date", date).in("user_id", ids)
       : Promise.resolve({ data: [] }),
+    // The last week for everyone on screen, for the hours strip on each row.
+    supabase
+      .from("days")
+      .select("user_id, work_date, state, status, tasks(hours)")
+      .gte("work_date", oldest)
+      .lte("work_date", today)
+      .in("user_id", view === "day" ? ids : reviewable.map((p) => p.id)),
     supabase.from("days").select("work_date, user_id").eq("state", "submitted").in("user_id", ids),
     supabase
       .from("days")
@@ -118,9 +125,31 @@ export default async function TeamPage({
   const subtitleFor = (p: Profile) =>
     p.manager_id && p.manager_id !== profile.id ? `Reports to ${nameOf.get(p.manager_id) ?? "someone else"}` : undefined;
 
+  type WeekRow = { user_id: string; work_date: string; state: DayState; status: DayStatus; tasks: { hours: number }[] };
+  const weekByPerson = new Map<string, Map<string, WeekRow>>();
+  for (const w of (weekData ?? []) as unknown as WeekRow[]) {
+    if (!weekByPerson.has(w.user_id)) weekByPerson.set(w.user_id, new Map());
+    weekByPerson.get(w.user_id)!.set(w.work_date, w);
+  }
+  const weekDates = Array.from({ length: BACKFILL_DAYS + 1 }, (_, i) => addDays(oldest, i));
+  const weekFor = (personId: string): WeekDay[] =>
+    weekDates.map((d) => {
+      const w = weekByPerson.get(personId)?.get(d);
+      return {
+        date: d,
+        label: formatDay(d, { weekday: "short", day: "numeric", month: "short" }),
+        hours: w ? w.tasks.reduce((s, t) => s + Number(t.hours), 0) : 0,
+        state: w?.state ?? null,
+        status: w?.status ?? null,
+      };
+    });
+
   const toRow = (p: Profile, d: DayRow | undefined, withDate = false): PersonDay => ({
     personId: p.id,
     name: p.full_name || p.email,
+    email: p.email,
+    role: p.role,
+    week: weekFor(p.id),
     subtitle: subtitleFor(p),
     dateLabel: withDate && d ? formatDay(d.work_date, { weekday: "short", day: "numeric", month: "short" }) : undefined,
     canApprove: canApprove(p),

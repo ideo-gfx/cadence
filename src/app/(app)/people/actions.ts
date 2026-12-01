@@ -26,6 +26,15 @@ function readFields(form: FormData) {
 
 const MIN_PASSWORD = 8;
 
+/**
+ * Makes someone choose their own password at their next sign-in. Ignores the
+ * error if migration 0009 hasn't been run yet, so adding people still works.
+ */
+async function requirePasswordChange(admin: ReturnType<typeof createAdminClient>, id: string) {
+  const { error } = await admin.from("profiles").update({ must_change_password: true }).eq("id", id);
+  if (error) console.error("Could not flag a temporary password (run migration 0009):", error.message);
+}
+
 /** Adds a person with a starting password the admin shares with them. */
 export async function addPerson(_prev: ActionState, form: FormData): Promise<ActionState> {
   try {
@@ -57,9 +66,13 @@ export async function addPerson(_prev: ActionState, form: FormData): Promise<Act
       .update(fields)
       .eq("id", data.user.id);
     if (updateError) return { ok: false, message: updateError.message };
+    await requirePasswordChange(admin, data.user.id);
 
     revalidatePath("/people");
-    return { ok: true, message: `Added ${fields.full_name}. They sign in with ${email} and the password you set.` };
+    return {
+      ok: true,
+      message: `Added ${fields.full_name}. Share ${email} and the temporary password with them. They'll choose their own password the first time they sign in.`,
+    };
   } catch (e) {
     return { ok: false, message: (e as Error).message };
   }
@@ -98,9 +111,17 @@ export async function updatePerson(_prev: ActionState, form: FormData): Promise<
       ...(newPassword ? { password: newPassword } : {}),
     });
     if (banError) return { ok: false, message: banError.message };
+    if (newPassword && id !== me.id) await requirePasswordChange(admin, id);
 
     revalidatePath("/people");
-    return { ok: true, message: newPassword ? "Saved, with the new password." : "Saved." };
+    return {
+      ok: true,
+      message: newPassword
+        ? id === me.id
+          ? "Saved, with your new password."
+          : "Saved. They'll choose their own password the next time they sign in."
+        : "Saved.",
+    };
   } catch (e) {
     return { ok: false, message: (e as Error).message };
   }

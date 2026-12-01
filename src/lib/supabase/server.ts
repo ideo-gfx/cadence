@@ -13,6 +13,8 @@ export type Profile = {
   is_admin: boolean;
   active: boolean;
   can_manage_projects: boolean;
+  /** Set when an admin gave a temporary password; cleared once they choose their own. */
+  must_change_password: boolean;
   /** Managers who made this person their backup approver for today. */
   backup_for: string[];
   /** Leads at least one project, so reviews tasks logged on it. */
@@ -80,6 +82,7 @@ export const getAccount = cache(async (): Promise<Account> => {
   const profile: Profile = {
     ...(data as Profile),
     can_manage_projects: Boolean(data.can_manage_projects),
+    must_change_password: Boolean(data.must_change_password),
     backup_for: (backups ?? []).map((b) => b.manager_id as string),
     leads_projects: (leadCount ?? 0) > 0,
   };

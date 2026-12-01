@@ -35,6 +35,24 @@ async function requirePasswordChange(admin: ReturnType<typeof createAdminClient>
   if (error) console.error("Could not flag a temporary password (run migration 0009):", error.message);
 }
 
+/**
+ * The person someone reports to needs the Manager role to approve their days,
+ * so an employee picked as a manager is promoted. Returns their name if so.
+ */
+async function promoteManager(admin: ReturnType<typeof createAdminClient>, managerId: string | null) {
+  if (!managerId) return null;
+  const { data } = await admin
+    .from("profiles")
+    .update({ role: "manager" })
+    .eq("id", managerId)
+    .eq("role", "employee")
+    .select("full_name, email");
+  const m = data?.[0];
+  return m ? m.full_name || m.email : null;
+}
+
+const promotedNote = (name: string | null) => (name ? ` ${name} is now a manager so they can approve.` : "");
+
 /** Adds a person with a starting password the admin shares with them. */
 export async function addPerson(_prev: ActionState, form: FormData): Promise<ActionState> {
   try {
@@ -67,11 +85,12 @@ export async function addPerson(_prev: ActionState, form: FormData): Promise<Act
       .eq("id", data.user.id);
     if (updateError) return { ok: false, message: updateError.message };
     await requirePasswordChange(admin, data.user.id);
+    const promoted = await promoteManager(admin, fields.manager_id);
 
     revalidatePath("/people");
     return {
       ok: true,
-      message: `Added ${fields.full_name}. Share ${email} and the temporary password with them. They'll choose their own password the first time they sign in.`,
+      message: `Added ${fields.full_name}. Share ${email} and the temporary password with them. They'll choose their own password the first time they sign in.${promotedNote(promoted)}`,
     };
   } catch (e) {
     return { ok: false, message: (e as Error).message };
@@ -112,16 +131,15 @@ export async function updatePerson(_prev: ActionState, form: FormData): Promise<
     });
     if (banError) return { ok: false, message: banError.message };
     if (newPassword && id !== me.id) await requirePasswordChange(admin, id);
+    const promoted = await promoteManager(admin, fields.manager_id);
 
     revalidatePath("/people");
-    return {
-      ok: true,
-      message: newPassword
-        ? id === me.id
-          ? "Saved, with your new password."
-          : "Saved. They'll choose their own password the next time they sign in."
-        : "Saved.",
-    };
+    const saved = newPassword
+      ? id === me.id
+        ? "Saved, with your new password."
+        : "Saved. They'll choose their own password the next time they sign in."
+      : "Saved.";
+    return { ok: true, message: saved + promotedNote(promoted) };
   } catch (e) {
     return { ok: false, message: (e as Error).message };
   }

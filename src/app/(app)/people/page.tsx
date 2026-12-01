@@ -16,9 +16,10 @@ export default async function PeoplePage() {
     .order("active", { ascending: false })
     .order("full_name");
   const people = (data ?? []) as Profile[];
+  // Anyone active can be a manager. Picking an employee makes them a manager.
   const managers = people
-    .filter((p) => p.active && p.role !== "employee")
-    .map((p) => ({ id: p.id, name: p.full_name || p.email }));
+    .filter((p) => p.active)
+    .map((p) => ({ id: p.id, name: p.full_name || p.email, isManager: p.role !== "employee" }));
 
   return (
     <AppShell profile={profile} title="People" description="Who can sign in, their role, and who they report to.">

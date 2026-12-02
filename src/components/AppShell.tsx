@@ -5,7 +5,7 @@ const roleLabel = { employee: "Employee", manager: "Manager", executive: "Leader
 const homeLabel = { employee: "Today", manager: "Team", executive: "Reports" } as const;
 
 /** The side navigation. Rendered once by the (app) layout so it doesn't reload between screens. */
-export function AppHeader({ profile }: { profile: Profile }) {
+export function AppHeader({ profile, collapsed = false }: { profile: Profile; collapsed?: boolean }) {
   const work: NavSection["items"] = [];
   if (profile.role !== "executive") work.push({ href: "/entry", label: "Today", icon: "today" });
   if (profile.role !== "employee")
@@ -33,6 +33,7 @@ export function AppHeader({ profile }: { profile: Profile }) {
   return (
     <SideNav
       sections={sections}
+      initiallyCollapsed={collapsed}
       account={{ name: profile.full_name || profile.email, email: profile.email, role: roleLabel[profile.role] }}
     />
   );

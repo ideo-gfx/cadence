@@ -3,6 +3,7 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { NAV_COOKIE } from "./navCookie";
 import { Badge, Button, Logo, cx } from "./ui";
 
 export type NavIcon =
@@ -20,13 +21,44 @@ export type NavSection = { label?: string; items: { href: string; label: string;
 
 type Account = { name: string; email: string; role: string };
 
+
 /**
  * The app's side navigation. A fixed rail on wide screens; on narrower ones a
  * top bar with a menu button that slides the same panel in from the left.
  */
-export function SideNav({ sections, account }: { sections: NavSection[]; account: Account }) {
+export function SideNav({
+  sections,
+  account,
+  initiallyCollapsed = false,
+}: {
+  sections: NavSection[];
+  account: Account;
+  initiallyCollapsed?: boolean;
+}) {
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(initiallyCollapsed);
   const pathname = usePathname();
+  // Collapsing only applies to the wide-screen rail; the phone drawer always shows labels.
+  const c = collapsed ? "lg:hidden" : "";
+
+  const toggle = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    document.getElementById("app-frame")?.setAttribute("data-nav", next ? "collapsed" : "expanded");
+    document.cookie = `${NAV_COOKIE}=${next ? "collapsed" : "expanded"}; path=/; max-age=31536000; samesite=lax`;
+  };
+
+  // Ctrl+B / Cmd+B toggles the rail, like most editors.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        toggle();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   // Close the drawer after moving to another screen, and on Escape.
   useEffect(() => setOpen(false), [pathname]);
@@ -69,14 +101,32 @@ export function SideNav({ sections, account }: { sections: NavSection[]; account
       <aside
         id="side-nav"
         className={cx(
-          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-line-subtle bg-surface transition-transform duration-200 lg:z-10 lg:w-60 lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-line-subtle bg-surface transition-[transform,width] duration-200 lg:z-10 lg:translate-x-0",
+          collapsed ? "lg:w-16" : "lg:w-60",
           open ? "translate-x-0 shadow-xl" : "-translate-x-full",
         )}
       >
-        <div className="flex h-16 shrink-0 items-center justify-between px-5">
-          <Link href="/" className="rounded-md text-lg outline-none focus-visible:ring-2 focus-visible:ring-focus">
-            <Logo />
+        <div className={cx("flex h-16 shrink-0 items-center justify-between px-5", collapsed && "lg:justify-center lg:px-0")}>
+          <Link
+            href="/"
+            title="Cadence"
+            className="rounded-md text-lg outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          >
+            <Logo className={c} />
+            {collapsed && <Logo markOnly className="hidden lg:inline-flex" />}
           </Link>
+          <button
+            type="button"
+            onClick={toggle}
+            aria-label="Collapse menu"
+            title="Collapse menu (Ctrl+B)"
+            className={cx(
+              "-mr-2 hidden size-8 place-items-center rounded-lg text-muted outline-none hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus",
+              !collapsed && "lg:grid",
+            )}
+          >
+            <Icon name="collapse" />
+          </button>
           <button
             type="button"
             onClick={() => setOpen(false)}
@@ -87,16 +137,30 @@ export function SideNav({ sections, account }: { sections: NavSection[]; account
           </button>
         </div>
 
-        <nav aria-label="Main" className="flex-1 space-y-5 overflow-y-auto px-3 py-2">
+        {collapsed && (
+          <div className="hidden justify-center pb-2 lg:flex">
+            <button
+              type="button"
+              onClick={toggle}
+              aria-label="Expand menu"
+              title="Expand menu (Ctrl+B)"
+              className="grid size-8 place-items-center rounded-lg text-muted outline-none hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
+            >
+              <Icon name="expand" />
+            </button>
+          </div>
+        )}
+
+        <nav aria-label="Main" className={cx("flex-1 space-y-5 overflow-y-auto overflow-x-hidden px-3 py-2", collapsed && "lg:px-2")}>
           {sections.map((s, i) => (
-            <div key={s.label ?? i}>
+            <div key={s.label ?? i} className={cx(collapsed && i > 0 && "lg:border-t lg:border-line-subtle lg:pt-4")}>
               {s.label && (
-                <p className="mb-1 px-3 text-2xs font-semibold uppercase tracking-wide text-muted">{s.label}</p>
+                <p className={cx("mb-1 px-3 text-2xs font-semibold uppercase tracking-wide text-muted", c)}>{s.label}</p>
               )}
               <ul className="space-y-0.5">
                 {s.items.map((item) => (
                   <li key={item.href + item.label}>
-                    <SideLink href={item.href} icon={item.icon} active={pathname === item.href}>
+                    <SideLink href={item.href} icon={item.icon} active={pathname === item.href} collapsed={collapsed}>
                       {item.label}
                     </SideLink>
                   </li>
@@ -106,20 +170,32 @@ export function SideNav({ sections, account }: { sections: NavSection[]; account
           ))}
         </nav>
 
-        <div className="shrink-0 border-t border-line-subtle p-4">
-          <div className="flex items-center gap-3">
+        <div className={cx("shrink-0 border-t border-line-subtle p-4", collapsed && "lg:px-2")}>
+          <div className={cx("flex items-center gap-3", collapsed && "lg:flex-col lg:gap-2")}>
             <span
               aria-hidden
+              title={collapsed ? `${account.name} · ${account.role}` : undefined}
               className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-light text-sm font-semibold text-brand-fg"
             >
               {initials(account.name)}
             </span>
-            <div className="min-w-0 flex-1">
+            {collapsed && (
+              <form action="/auth/signout" method="post" className="hidden lg:block">
+                <button
+                  aria-label="Sign out"
+                  title="Sign out"
+                  className="grid size-8 place-items-center rounded-lg text-muted outline-none hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
+                >
+                  <Icon name="signout" />
+                </button>
+              </form>
+            )}
+            <div className={cx("min-w-0 flex-1", c)}>
               <p className="truncate text-sm font-medium text-fg">{account.name}</p>
               <p className="truncate text-xs text-muted">{account.email}</p>
             </div>
           </div>
-          <div className="mt-3 flex items-center justify-between gap-2">
+          <div className={cx("mt-3 flex items-center justify-between gap-2", c)}>
             <Badge tone="primary">{account.role}</Badge>
             <form action="/auth/signout" method="post">
               <Button variant="ghost" size="sm">
@@ -137,37 +213,43 @@ function SideLink({
   href,
   icon,
   active,
+  collapsed,
   children,
 }: {
   href: string;
   icon: NavIcon;
   active: boolean;
-  children: React.ReactNode;
+  collapsed: boolean;
+  children: string;
 }) {
   return (
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
+      title={collapsed ? children : undefined}
+      aria-label={collapsed ? children : undefined}
       className={cx(
         "relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-100 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus active:scale-[0.98]",
+        collapsed && "lg:justify-center lg:px-0",
         active ? "bg-primary-light text-brand-fg" : "text-fg-secondary hover:bg-hover hover:text-fg",
       )}
     >
       <Icon name={icon} className={active ? "text-brand-fg" : "text-muted"} />
-      <span className="truncate">{children}</span>
-      <Pending />
+      <span className={cx("truncate", collapsed && "lg:hidden")}>{children}</span>
+      <Pending collapsed={collapsed} />
     </Link>
   );
 }
 
 /** A small pulse on the right of a link while its screen loads. */
-function Pending() {
+function Pending({ collapsed }: { collapsed: boolean }) {
   const { pending } = useLinkStatus();
   return (
     <span
       aria-hidden
       className={cx(
         "ml-auto size-1.5 rounded-full bg-primary transition-opacity",
+        collapsed && "lg:absolute lg:right-1 lg:top-1",
         pending ? "animate-pulse opacity-100" : "opacity-0",
       )}
     />
@@ -179,7 +261,20 @@ function initials(name: string) {
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
 }
 
-const paths: Record<NavIcon | "menu" | "close", React.ReactNode> = {
+const paths: Record<NavIcon | "menu" | "close" | "collapse" | "expand" | "signout", React.ReactNode> = {
+  collapse: (
+    <>
+      <rect x="3.5" y="4" width="17" height="16" rx="2" />
+      <path d="M9 4v16M15.5 10l-2 2 2 2" />
+    </>
+  ),
+  expand: (
+    <>
+      <rect x="3.5" y="4" width="17" height="16" rx="2" />
+      <path d="M9 4v16M13.5 10l2 2-2 2" />
+    </>
+  ),
+  signout: <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" />,
   today: (
     <>
       <rect x="3.5" y="5" width="17" height="15" rx="2" />

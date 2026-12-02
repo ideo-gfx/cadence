@@ -12,12 +12,25 @@ import {
   isDayOff,
   type DayState,
   type DayStatus,
+  WORKDAY_HOURS,
 } from "@/lib/workday";
 import { approveDays, reopenDay, returnDay, type ReviewResult } from "./actions";
+
+export type WeekDay = {
+  date: string;
+  label: string;
+  hours: number;
+  state: DayState | null;
+  status: DayStatus | null;
+};
 
 export type PersonDay = {
   personId: string;
   name: string;
+  email: string;
+  role: "employee" | "manager" | "executive";
+  /** The last eight days, oldest first, for the hours strip. */
+  week: WeekDay[];
   /** e.g. "Reports to Asha", for skip-level people and teams you're covering. */
   subtitle?: string;
   /** Shown in the review queue, where days from different dates sit together. */
@@ -91,7 +104,16 @@ export function TeamDay({
         </div>
       </Card>
 
-      <ul className="space-y-4">
+      <div className={cx(GRID, "hidden px-4 text-2xs font-medium uppercase tracking-wide text-muted lg:grid")} aria-hidden>
+        <span>Person</span>
+        <span>Day</span>
+        <span>Tasks</span>
+        <span>Projects</span>
+        <span className="text-right">Hours</span>
+        <span>Last 8 days</span>
+      </div>
+
+      <ul className="space-y-4 lg:!mt-3">
         {rows.map((r) => (
           <li key={r.day?.id ?? r.personId}>
             <PersonCard row={r} isAdmin={isAdmin} onApprove={markApproved} />
@@ -121,10 +143,13 @@ function PersonCard({
 
   if (!day || day.state === "draft") {
     return (
-      <Card className="flex flex-wrap items-center gap-3 p-4 opacity-80">
-        <span className="text-sm font-medium text-fg">{row.name}</span>
-        {row.subtitle && <span className="text-xs text-muted">{row.subtitle}</span>}
-        <span className="ml-auto text-sm text-muted">{day ? "Drafting, not submitted" : "Not submitted"}</span>
+      <Card className={cx(GRID, "grid p-4")}>
+        <Who row={row} />
+        <span className="text-sm text-muted">{day ? "Drafting, not submitted" : "Not submitted"}</span>
+        <Stat label="Tasks" value={day ? String(day.tasks.length) : "—"} />
+        <Stat label="Projects" value="—" />
+        <Stat label="Hours" value={day ? formatHours(day.tasks.reduce((s, t) => s + t.hours, 0)) : "—"} right />
+        <WeekBars week={row.week} />
       </Card>
     );
   }
@@ -133,6 +158,7 @@ function PersonCard({
   const expected = expectedHours(day.status);
   const low = !isDayOff(day.status) && total < expected;
   const blocked = day.tasks.filter((t) => t.status === "blocked").length;
+  const projects = [...new Set(day.tasks.map((t) => t.project).filter(Boolean))];
   const canReview = row.canApprove && day.state === "submitted";
   const canReopen = isAdmin && day.state === "approved";
 
@@ -149,21 +175,37 @@ function PersonCard({
 
   return (
     <Card className={cx("overflow-hidden", day.state === "submitted" && row.canApprove && "border-secondary/40")}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 p-4">
-        {row.dateLabel && <span className="text-sm font-medium text-secondary">{row.dateLabel}</span>}
-        <span className="text-md font-medium text-fg">{row.name}</span>
-        {row.subtitle && <span className="text-xs text-muted">{row.subtitle}</span>}
-        <Badge tone={stateTone[day.state]}>{dayStateLabel[day.state]}</Badge>
-        <span className="text-sm text-fg-secondary">{dayStatusLabel[day.status]}</span>
-        <span className="flex items-center gap-3 sm:ml-auto">
-          {blocked > 0 && <span className="text-xs text-danger">{blocked} blocked</span>}
-          {!isDayOff(day.status) && (
-            <span className={cx("text-sm font-medium", low ? "text-warning" : "text-fg")}>
-              {formatHours(total)}
-              {low && <span className="font-normal text-muted"> of {formatHours(expected)}</span>}
-            </span>
-          )}
-        </span>
+      <div className={cx(GRID, "grid p-4")}>
+        <Who row={row} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone={stateTone[day.state]}>{dayStateLabel[day.state]}</Badge>
+          <span className="text-sm text-fg-secondary">{dayStatusLabel[day.status]}</span>
+        </div>
+        <Stat
+          label="Tasks"
+          value={
+            <>
+              {day.tasks.length}
+              {blocked > 0 && <span className="ml-2 text-xs font-normal text-danger">{blocked} blocked</span>}
+            </>
+          }
+        />
+        <Stat label="Projects" value={projects.length ? projects.join(", ") : "—"} />
+        <Stat
+          label="Hours"
+          right
+          value={
+            isDayOff(day.status) ? (
+              "—"
+            ) : (
+              <span className={low ? "text-warning" : undefined}>
+                {formatHours(total)}
+                {low && <span className="font-normal text-muted"> of {formatHours(expected)}</span>}
+              </span>
+            )
+          }
+        />
+        <WeekBars week={row.week} />
       </div>
 
       {day.tasks.length > 0 && mode !== "return" && (
@@ -300,5 +342,66 @@ function PersonCard({
         </div>
       )}
     </Card>
+  );
+}
+
+/** Shared columns for the heading row and each person, on wide screens. */
+const GRID =
+  "grid-cols-2 items-center gap-x-6 gap-y-3 lg:grid-cols-[minmax(13rem,1.3fr)_minmax(10rem,1fr)_6rem_minmax(10rem,1.5fr)_7rem_minmax(11rem,auto)]";
+
+function Who({ row }: { row: PersonDay }) {
+  return (
+    <div className="col-span-2 min-w-0 lg:col-span-1">
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        {row.dateLabel && <span className="text-sm font-medium text-secondary">{row.dateLabel}</span>}
+        <span className="truncate text-md font-medium text-fg">{row.name}</span>
+      </div>
+      <p className="truncate text-xs text-muted">{row.subtitle ?? row.email}</p>
+    </div>
+  );
+}
+
+function Stat({ label, value, right }: { label: string; value: React.ReactNode; right?: boolean }) {
+  return (
+    <div className={cx("min-w-0 text-sm font-medium text-fg", right && "lg:text-right")}>
+      <span className="mr-1.5 text-xs font-normal text-muted lg:hidden">{label}</span>
+      <span className="break-words">{value}</span>
+    </div>
+  );
+}
+
+const barTone: Record<DayState, string> = {
+  draft: "bg-line",
+  submitted: "bg-secondary",
+  returned: "bg-primary",
+  approved: "bg-success",
+};
+
+/** Hours logged on each of the last eight days, coloured by where the day is in review. */
+function WeekBars({ week }: { week: WeekDay[] }) {
+  const max = Math.max(WORKDAY_HOURS, ...week.map((w) => w.hours));
+  return (
+    <div className="col-span-2 flex items-end gap-1 lg:col-span-1" aria-label="Hours over the last 8 days">
+      {week.map((w) => {
+        const off = !!w.status && isDayOff(w.status);
+        const tip = `${w.label}: ${
+          off ? dayStatusLabel[w.status!] : w.state ? `${formatHours(w.hours)}, ${dayStateLabel[w.state].toLowerCase()}` : "nothing logged"
+        }`;
+        return (
+          <div key={w.date} title={tip} className="flex w-5 flex-col items-center gap-1">
+            <div className="flex h-8 w-full items-end overflow-hidden rounded-sm bg-subtle">
+              {w.state && !off && (
+                <div
+                  className={cx("w-full rounded-sm", barTone[w.state])}
+                  style={{ height: `${Math.max(8, Math.min(100, (w.hours / max) * 100))}%` }}
+                />
+              )}
+              {off && <div className="h-full w-full bg-line-subtle" />}
+            </div>
+            <span className="text-[10px] leading-none text-muted">{w.label.slice(0, 1)}</span>
+          </div>
+        );
+      })}
+    </div>
   );
 }

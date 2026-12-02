@@ -213,13 +213,7 @@ function TaskRow({
   const n = index + 1;
   return (
     <li className={cx("space-y-3 p-4", error && "bg-danger/5")}>
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
-        <Input
-          value={task.description}
-          onChange={(e) => onChange({ description: e.target.value })}
-          placeholder="What did you work on?"
-          aria-label={`Task ${n} description`}
-        />
+      <div className="grid gap-3 sm:grid-cols-[14rem_minmax(0,1fr)]">
         <Select
           value={task.project_id}
           onChange={(e) => onChange({ project_id: e.target.value })}
@@ -233,6 +227,12 @@ function TaskRow({
           ))}
           <option value="other">Other…</option>
         </Select>
+        <Input
+          value={task.description}
+          onChange={(e) => onChange({ description: e.target.value })}
+          placeholder="What did you work on?"
+          aria-label={`Task ${n} description`}
+        />
       </div>
       {task.project_id === "other" && (
         <Input

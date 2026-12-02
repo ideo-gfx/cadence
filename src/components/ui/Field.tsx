@@ -12,7 +12,19 @@ export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInp
 }
 
 export function Select({ className, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={cx(control, "pr-8", className)} {...props} />;
+  // Our own chevron instead of the browser's, so it sits 12px from the right
+  // edge, the same as the text's gap on the left.
+  return (
+    <select
+      className={cx(
+        control,
+        "cursor-pointer appearance-none bg-[length:16px_16px] bg-[position:right_0.75rem_center] bg-no-repeat pr-10",
+        "bg-[image:var(--select-chevron)]",
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 export function Checkbox({

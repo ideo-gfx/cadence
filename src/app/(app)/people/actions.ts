@@ -97,7 +97,7 @@ export async function addPerson(_prev: ActionState, form: FormData): Promise<Act
   }
 }
 
-/** Updates name, role, manager, admin flag and active status. */
+/** Updates name, role, manager, admin and HR flags, and active status. */
 export async function updatePerson(_prev: ActionState, form: FormData): Promise<ActionState> {
   try {
     const me = await requireAdmin();
@@ -105,6 +105,8 @@ export async function updatePerson(_prev: ActionState, form: FormData): Promise<
     const fields = readFields(form);
     const isAdmin = form.get("is_admin") === "on";
     const active = form.get("active") === "on";
+    // Only sent once migration 0010 has added the HR flag.
+    const hr = form.get("hr_ready") ? { is_hr: form.get("is_hr") === "on" } : {};
 
     if (id === me.id && (!isAdmin || !active)) {
       return { ok: false, message: "You can't remove your own admin access or deactivate yourself." };
@@ -119,7 +121,7 @@ export async function updatePerson(_prev: ActionState, form: FormData): Promise<
     const supabase = await createClient();
     const { error } = await supabase
       .from("profiles")
-      .update({ ...fields, is_admin: isAdmin, active })
+      .update({ ...fields, ...hr, is_admin: isAdmin, active })
       .eq("id", id);
     if (error) return { ok: false, message: error.message };
 

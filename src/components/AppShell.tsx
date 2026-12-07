@@ -34,7 +34,11 @@ export function AppHeader({ profile, collapsed = false }: { profile: Profile; co
     <SideNav
       sections={sections}
       initiallyCollapsed={collapsed}
-      account={{ name: profile.full_name || profile.email, email: profile.email, role: roleLabel[profile.role] }}
+      account={{
+        name: profile.full_name || profile.email,
+        email: profile.email,
+        role: profile.is_hr ? `${roleLabel[profile.role]} · HR` : roleLabel[profile.role],
+      }}
     />
   );
 }

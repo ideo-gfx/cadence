@@ -11,15 +11,17 @@ type Delegation = { manager_id: string; delegate_id: string; starts_on: string; 
 const roleLabel = { employee: "Employee", manager: "Manager", executive: "Leadership" } as const;
 
 // What each role can do. Keep in step with the policies in supabase/migrations.
-const MATRIX: { what: string; employee: string; manager: string; executive: string; admin: string }[] = [
-  { what: "Log and submit their own day", employee: "Yes", manager: "Yes", executive: "No", admin: "Yes" },
-  { what: "See days", employee: "Own", manager: "Own and whole team", executive: "Everyone", admin: "Everyone" },
-  { what: "Approve or send back days", employee: "As backup", manager: "Direct reports", executive: "As backup", admin: "As manager" },
-  { what: "Reopen an approved day", employee: "No", manager: "No", executive: "No", admin: "Yes" },
-  { what: "Edit the projects list", employee: "If granted", manager: "Yes", executive: "If granted", admin: "Yes" },
-  { what: "Name a backup approver", employee: "No", manager: "Own team", executive: "No", admin: "Any manager" },
-  { what: "Get the daily report", employee: "No", manager: "No", executive: "Yes", admin: "On screen" },
-  { what: "Add people, roles, reporting lines", employee: "No", manager: "No", executive: "No", admin: "Yes" },
+const MATRIX: { what: string; employee: string; manager: string; executive: string; admin: string; hr: string }[] = [
+  { what: "Log and submit their own day", employee: "Yes", manager: "Yes", executive: "No", admin: "Yes", hr: "As their role" },
+  { what: "See days", employee: "Own", manager: "Own and whole team", executive: "Everyone", admin: "Everyone", hr: "Everyone's status and hours, not task text" },
+  { what: "Approve or send back days", employee: "As backup", manager: "Direct reports", executive: "As backup", admin: "As manager", hr: "As their role" },
+  { what: "Reopen an approved day", employee: "No", manager: "No", executive: "No", admin: "Yes", hr: "No" },
+  { what: "See everyone's leave and balances", employee: "Own", manager: "Own and team", executive: "Yes", admin: "Yes", hr: "Yes" },
+  { what: "Edit leave allowances and holidays", employee: "No", manager: "No", executive: "No", admin: "Yes", hr: "Yes" },
+  { what: "Edit the projects list", employee: "If granted", manager: "Yes", executive: "If granted", admin: "Yes", hr: "As their role" },
+  { what: "Name a backup approver", employee: "No", manager: "Own team", executive: "No", admin: "Any manager", hr: "As their role" },
+  { what: "Get the daily report", employee: "No", manager: "No", executive: "Yes", admin: "On screen", hr: "No" },
+  { what: "Add people, roles, reporting lines", employee: "No", manager: "No", executive: "No", admin: "Yes", hr: "No" },
 ];
 
 function rangeLabel(d: Delegation, today: string) {
@@ -82,6 +84,7 @@ export default async function AccessPage() {
             {roleLabel[p.role]}
           </Badge>
           {p.is_admin && <Badge tone="primary">Admin</Badge>}
+          {p.is_hr && <Badge tone="secondary">HR</Badge>}
           {kids.length > 0 && <span className="text-xs text-muted">{kids.length} reporting</span>}
           <span className="sm:ml-auto">
             {projectsByRole ? (
@@ -213,7 +216,7 @@ export default async function AccessPage() {
       <section className="mt-12">
         <Eyebrow>What each role can do</Eyebrow>
         <Card className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[36rem] text-left text-sm">
+          <table className="w-full min-w-[44rem] text-left text-sm">
             <thead>
               <tr className="border-b border-line-subtle text-xs text-muted">
                 <th className="p-3 font-medium"> </th>
@@ -221,6 +224,7 @@ export default async function AccessPage() {
                 <th className="p-3 font-medium">Manager</th>
                 <th className="p-3 font-medium">Leadership</th>
                 <th className="p-3 font-medium">Admin</th>
+                <th className="p-3 font-medium">HR</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line-subtle">
@@ -231,6 +235,7 @@ export default async function AccessPage() {
                   <td className="p-3 text-fg-secondary">{m.manager}</td>
                   <td className="p-3 text-fg-secondary">{m.executive}</td>
                   <td className="p-3 text-fg-secondary">{m.admin}</td>
+                  <td className="p-3 text-fg-secondary">{m.hr}</td>
                 </tr>
               ))}
             </tbody>

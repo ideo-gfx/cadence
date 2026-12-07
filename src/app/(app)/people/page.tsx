@@ -16,6 +16,8 @@ export default async function PeoplePage() {
     .order("active", { ascending: false })
     .order("full_name");
   const people = (data ?? []) as Profile[];
+  // The HR flag comes from migration 0010. Until it's run, don't offer it.
+  const hrReady = (data ?? []).some((p) => "is_hr" in p);
   // Anyone active can be a manager. Picking an employee makes them a manager.
   const managers = people
     .filter((p) => p.active)
@@ -43,6 +45,7 @@ export default async function PeoplePage() {
                   person={p}
                   isSelf={p.id === profile.id}
                   managers={managers.filter((m) => m.id !== p.id)}
+                  hrReady={hrReady}
                 />
               </li>
             ))}

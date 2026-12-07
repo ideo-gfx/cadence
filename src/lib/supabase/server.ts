@@ -11,6 +11,8 @@ export type Profile = {
   role: Role;
   manager_id: string | null;
   is_admin: boolean;
+  /** HR access: everyone's leave and hours, leave allowances and holidays (migration 0010). */
+  is_hr: boolean;
   active: boolean;
   can_manage_projects: boolean;
   /** Set when an admin gave a temporary password; cleared once they choose their own. */
@@ -82,6 +84,7 @@ export const getAccount = cache(async (): Promise<Account> => {
   const profile: Profile = {
     ...(data as Profile),
     can_manage_projects: Boolean(data.can_manage_projects),
+    is_hr: Boolean(data.is_hr),
     must_change_password: Boolean(data.must_change_password),
     backup_for: (backups ?? []).map((b) => b.manager_id as string),
     leads_projects: (leadCount ?? 0) > 0,
@@ -103,6 +106,9 @@ export const homeFor: Record<Role, string> = {
 
 /** Can approve or send back someone's day: a manager, or a backup approver today. */
 export const canReviewDays = (p: Profile) => p.role === "manager" || p.backup_for.length > 0;
+
+/** Can edit leave allowances and company holidays, and see everyone's leave. */
+export const canManageLeave = (p: Profile) => p.is_admin || p.is_hr;
 
 /** Can edit the projects list. */
 export const canEditProjects = (p: Profile) => p.is_admin || p.role === "manager" || p.can_manage_projects;

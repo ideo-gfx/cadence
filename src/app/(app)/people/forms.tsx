@@ -93,7 +93,17 @@ export function AddPersonForm({ managers }: { managers: Manager[] }) {
   );
 }
 
-export function PersonRow({ person, isSelf, managers }: { person: Profile; isSelf: boolean; managers: Manager[] }) {
+export function PersonRow({
+  person,
+  isSelf,
+  managers,
+  hrReady,
+}: {
+  person: Profile;
+  isSelf: boolean;
+  managers: Manager[];
+  hrReady: boolean;
+}) {
   const [state, action, pending] = useActionState(updatePerson, null);
   return (
     <form action={action} className={cx("space-y-3", !person.active && "opacity-60")}>
@@ -102,6 +112,7 @@ export function PersonRow({ person, isSelf, managers }: { person: Profile; isSel
         <span className="text-sm font-medium text-fg">{person.email}</span>
         <span className="flex gap-1.5">
           {person.is_admin && <Badge tone="primary">Admin</Badge>}
+          {person.is_hr && <Badge tone="secondary">HR</Badge>}
           {person.must_change_password && <Badge tone="secondary">Temporary password</Badge>}
           {!person.active && <Badge>Inactive</Badge>}
         </span>
@@ -116,6 +127,12 @@ export function PersonRow({ person, isSelf, managers }: { person: Profile; isSel
       </div>
       <div className="flex flex-wrap items-center gap-4">
         <Checkbox name="is_admin" defaultChecked={person.is_admin} disabled={isSelf} label="Admin" />
+        {hrReady && (
+          <>
+            <input type="hidden" name="hr_ready" value="1" />
+            <Checkbox name="is_hr" defaultChecked={person.is_hr} label="HR" />
+          </>
+        )}
         <Checkbox name="active" defaultChecked={person.active} disabled={isSelf} label="Active" />
         {/* Disabled checkboxes aren't submitted, so keep your own flags on. */}
         {isSelf && (

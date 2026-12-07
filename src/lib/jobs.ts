@@ -7,7 +7,7 @@ import { formatDay, isWorkingDay } from "./workday";
 // Scheduled jobs. Each runs at most once per date and kind (report_runs).
 // Pass the service-role client: these read and stamp everyone's days.
 
-export type JobKind = "report" | "reminder_people" | "reminder_managers";
+export type JobKind = "report" | "reminder_people" | "reminder_managers" | "offboard";
 export type JobResult = { kind: JobKind; date: string; status: "done" | "skipped"; detail: string };
 
 /** Claims today's run, or returns false if it already ran. */
@@ -65,11 +65,14 @@ export async function remindPeople(db: SupabaseClient, today: string): Promise<J
   if (!(await claim(db, today, kind))) return skip(kind, today, "Already sent.");
 
   const [{ data: people }, { data: days }] = await Promise.all([
-    db.from("profiles").select("id, email").eq("active", true).neq("role", "executive"),
+    // "*" so this still works before migration 0011 adds joining and leaving dates.
+    db.from("profiles").select("*").eq("active", true).neq("role", "executive"),
     db.from("days").select("user_id, state").eq("work_date", today).in("state", ["submitted", "approved"]),
   ]);
   const done = new Set((days ?? []).map((d) => d.user_id as string));
-  const to = (people ?? []).filter((p) => !done.has(p.id)).map((p) => p.email as string);
+  const employed = (p: { joined_on?: string | null; last_working_day?: string | null }) =>
+    (!p.joined_on || p.joined_on <= today) && (!p.last_working_day || p.last_working_day >= today);
+  const to = (people ?? []).filter((p) => !done.has(p.id) && employed(p)).map((p) => p.email as string);
   const res = await sendEmail({
     to,
     subject: `Log your day in Cadence · ${formatDay(today)}`,
@@ -124,4 +127,41 @@ export async function remindManagers(db: SupabaseClient, today: string): Promise
   }
   await finish(db, today, kind, emailed, sent);
   return { kind, date: today, status: "done", detail: `${sent} manager reminder(s)${emailed ? " sent" : " (email off)"}.` };
+}
+
+/**
+ * Just after midnight: switch off people whose last working day has passed, so
+ * they can't sign in. Their history stays. Safe to run more than once.
+ */
+export async function offboardLeavers(db: SupabaseClient, today: string): Promise<JobResult> {
+  const kind = "offboard";
+  const { data, error } = await db
+    .from("profiles")
+    .select("id, email, last_working_day")
+    .eq("active", true)
+    .lt("last_working_day", today);
+  if (error) {
+    // Migration 0011 adds last_working_day; until it runs there's nobody to switch off.
+    if (/last_working_day/.test(error.message)) return skip(kind, today, "Run migration 0011 first.");
+    throw new Error(error.message);
+  }
+  const leavers = data ?? [];
+  for (const p of leavers) {
+    const { error: banError } = await db.auth.admin.updateUserById(p.id as string, { ban_duration: "876000h" });
+    if (banError) throw new Error(`Could not block sign-in for ${p.email}: ${banError.message}`);
+    const { error: updateError } = await db.from("profiles").update({ active: false }).eq("id", p.id);
+    if (updateError) throw new Error(updateError.message);
+    await db.from("hr_audit").insert({
+      actor_id: null,
+      person_id: p.id,
+      action: "person_deactivated",
+      detail: { last_working_day: p.last_working_day, by: "nightly job" },
+    });
+  }
+  return {
+    kind,
+    date: today,
+    status: leavers.length ? "done" : "skipped",
+    detail: leavers.length ? `Switched off ${leavers.length} leaver(s).` : "Nobody to switch off.",
+  };
 }

@@ -26,6 +26,10 @@ create policy "hr reads all leave"
   on public.leave_requests for select using (public.current_is_hr());
 
 -- One person's balance: now HR can ask for anyone's too.
+-- Skipped once 0011 has replaced it with the leave-year version.
+do $do$ begin
+  if not exists (select 1 from pg_proc where proname = 'leave_balance' and 'adjusted' = any(proargnames)) then
+    execute $f$
 create or replace function public.leave_balance(p_user uuid default null, p_year int default null)
 returns table (leave_type public.leave_type, allowance numeric, used numeric, pending numeric)
 language sql stable security definer set search_path = public as $$
@@ -46,8 +50,15 @@ language sql stable security definer set search_path = public as $$
    group by p.leave_type, p.days_per_year
    order by p.leave_type;
 $$;
+    $f$;
+  end if;
+end $do$;
 
 -- Everyone's balances in one go, for HR, admins and leadership.
+-- Skipped once 0011 has replaced it with the leave-year version.
+do $do$ begin
+  if not exists (select 1 from pg_proc where proname = 'leave_balances' and 'adjusted' = any(proargnames)) then
+    execute $f$
 create or replace function public.leave_balances(p_year int default null)
 returns table (user_id uuid, leave_type public.leave_type, allowance numeric, used numeric, pending numeric)
 language sql stable security definer set search_path = public as $$
@@ -66,6 +77,9 @@ language sql stable security definer set search_path = public as $$
    group by pf.id, p.leave_type, p.days_per_year
    order by pf.id, p.leave_type;
 $$;
+    $f$;
+  end if;
+end $do$;
 
 -- Day status and hours for everyone in a date range, without task text.
 -- HR, admins and leadership get everyone; anyone else gets nothing.

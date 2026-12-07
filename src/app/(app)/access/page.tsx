@@ -17,11 +17,15 @@ const MATRIX: { what: string; employee: string; manager: string; executive: stri
   { what: "Approve or send back days", employee: "As backup", manager: "Direct reports", executive: "As backup", admin: "As manager", hr: "As their role" },
   { what: "Reopen an approved day", employee: "No", manager: "No", executive: "No", admin: "Yes", hr: "No" },
   { what: "See everyone's leave and balances", employee: "Own", manager: "Own and team", executive: "Yes", admin: "Yes", hr: "Yes" },
+  { what: "Approve or decline leave", employee: "As backup", manager: "Direct reports", executive: "As backup", admin: "Anyone, with a note", hr: "Anyone, with a note" },
+  { what: "Record, cancel or adjust anyone's leave", employee: "No", manager: "No", executive: "No", admin: "Yes", hr: "Yes" },
   { what: "Edit leave allowances and holidays", employee: "No", manager: "No", executive: "No", admin: "Yes", hr: "Yes" },
+  { what: "Attendance register and CSV", employee: "No", manager: "Whole team", executive: "Everyone", admin: "Everyone", hr: "Everyone" },
   { what: "Edit the projects list", employee: "If granted", manager: "Yes", executive: "If granted", admin: "Yes", hr: "As their role" },
   { what: "Name a backup approver", employee: "No", manager: "Own team", executive: "No", admin: "Any manager", hr: "As their role" },
   { what: "Get the daily report", employee: "No", manager: "No", executive: "Yes", admin: "On screen", hr: "No" },
-  { what: "Add people, roles, reporting lines", employee: "No", manager: "No", executive: "No", admin: "Yes", hr: "No" },
+  { what: "Add people, joining and leaving dates", employee: "No", manager: "No", executive: "No", admin: "Yes", hr: "Yes" },
+  { what: "Change roles and reporting lines", employee: "No", manager: "No", executive: "No", admin: "Yes", hr: "No" },
 ];
 
 function rangeLabel(d: Delegation, today: string) {

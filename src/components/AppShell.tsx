@@ -1,4 +1,4 @@
-import { canEditProjects, homeFor, type Profile } from "@/lib/supabase/server";
+import { canEditProjects, canManageLeave, canSeeAttendance, homeFor, type Profile } from "@/lib/supabase/server";
 import { SideNav, type NavSection } from "./SideNav";
 
 const roleLabel = { employee: "Employee", manager: "Manager", executive: "Leadership" } as const;
@@ -17,16 +17,26 @@ export function AppHeader({ profile, collapsed = false }: { profile: Profile; co
 
   const review: NavSection["items"] = [];
   if (profile.role !== "employee" || profile.is_admin) review.push({ href: "/insights", label: "Insights", icon: "insights" });
+  const hrDesk = canManageLeave(profile);
+  if (!hrDesk && canSeeAttendance(profile)) review.push({ href: "/attendance", label: "Attendance", icon: "attendance" });
   if (profile.leads_projects) review.push({ href: "/project-review", label: "Project review", icon: "review" });
+
+  const hr: NavSection["items"] = hrDesk
+    ? [
+        { href: "/hr", label: "HR summary", icon: "hr" },
+        { href: "/attendance", label: "Attendance", icon: "attendance" },
+      ]
+    : [];
 
   const manage: NavSection["items"] = [];
   if (canEditProjects(profile)) manage.push({ href: "/projects", label: "Projects", icon: "projects" });
   if (profile.is_admin || profile.role === "manager") manage.push({ href: "/access", label: "Access", icon: "access" });
-  if (profile.is_admin) manage.push({ href: "/people", label: "People", icon: "people" });
+  if (profile.is_admin || profile.is_hr) manage.push({ href: "/people", label: "People", icon: "people" });
 
   const sections: NavSection[] = [
     { items: work },
     { label: "Review", items: review },
+    { label: "HR", items: hr },
     { label: "Manage", items: manage },
   ].filter((s) => s.items.length > 0);
 

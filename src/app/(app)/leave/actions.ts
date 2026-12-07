@@ -101,13 +101,125 @@ export async function updatePolicy(_prev: ActionState, form: FormData): Promise<
       if (days !== null && (!Number.isFinite(days) || days < 0 || days > 365)) {
         return { ok: false, message: "Use a number of days between 0 and 365, or leave it empty for no limit." };
       }
+      // Carry-forward caps come from migration 0011; only sent once the form shows them.
+      const capRaw = form.has(`${type}_carry`) ? String(form.get(`${type}_carry`) ?? "").trim() : undefined;
+      const cap = capRaw === undefined || capRaw === "" ? null : Number(capRaw);
+      if (cap !== null && (!Number.isFinite(cap) || cap < 0 || cap > 365)) {
+        return { ok: false, message: "Use a carry-forward cap between 0 and 365, or leave it empty for none." };
+      }
       const { error } = await supabase
         .from("leave_policy")
-        .update({ days_per_year: days, updated_at: new Date().toISOString() })
+        .update({
+          days_per_year: days,
+          ...(capRaw === undefined ? {} : { carry_forward_max: cap }),
+          updated_at: new Date().toISOString(),
+        })
         .eq("leave_type", type);
       if (error) return { ok: false, message: isMissingSetup(error) ? SETUP_MESSAGE : error.message };
     }
     return done("Allowances saved.");
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// HR: leave on someone's behalf, decisions, cancellations, adjustments, carry-forward.
+// The database functions check HR or admin rights and log every change.
+
+const HR_SETUP = "Run supabase/migrations/0011_hr_lifecycle.sql once in the Supabase SQL Editor first.";
+const hrFail = (error: { code?: string; message?: string }): ActionState => ({
+  ok: false,
+  message: isMissingSetup(error) ? HR_SETUP : (error.message ?? "Something went wrong."),
+});
+
+export async function hrRecordLeave(_prev: ActionState, form: FormData): Promise<ActionState> {
+  try {
+    const person = String(form.get("user_id") ?? "");
+    const type = String(form.get("leave_type") ?? "") as LeaveType;
+    const starts = String(form.get("starts_on") ?? "");
+    const half = form.get("half_day") === "on";
+    const ends = half ? starts : String(form.get("ends_on") ?? "") || starts;
+    const note = String(form.get("reason") ?? "").trim();
+    if (!person) return { ok: false, message: "Pick a person." };
+    if (!LEAVE_TYPES.includes(type)) return { ok: false, message: "Pick a leave type." };
+    if (!isIsoDate(starts) || !isIsoDate(ends)) return { ok: false, message: "Pick the dates." };
+    if (!note) return { ok: false, message: "Add a note saying why HR is recording it." };
+    const supabase = await createClient();
+    const { error } = await supabase.rpc("hr_record_leave", {
+      p_user: person,
+      p_type: type,
+      p_starts: starts,
+      p_ends: ends,
+      p_half: half,
+      p_reason: note,
+    });
+    if (error) return hrFail(error);
+    revalidatePath("/attendance");
+    return done("Leave recorded and approved.");
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function hrDecideLeave(id: string, approve: boolean, note: string): Promise<ActionState> {
+  try {
+    if (!note.trim()) return { ok: false, message: "Add a note for the record." };
+    const supabase = await createClient();
+    const { error } = await supabase.rpc("hr_decide_leave", { p_id: id, p_approve: approve, p_note: note.trim() });
+    if (error) return hrFail(error);
+    return done(approve ? "Approved." : "Declined.");
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function hrCancelLeave(id: string, note: string): Promise<ActionState> {
+  try {
+    if (!note.trim()) return { ok: false, message: "Say why it's being cancelled." };
+    const supabase = await createClient();
+    const { error } = await supabase.rpc("hr_cancel_leave", { p_id: id, p_note: note.trim() });
+    if (error) return hrFail(error);
+    revalidatePath("/attendance");
+    return done("Cancelled.");
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function hrAdjustLeave(_prev: ActionState, form: FormData): Promise<ActionState> {
+  try {
+    const person = String(form.get("user_id") ?? "");
+    const type = String(form.get("leave_type") ?? "") as LeaveType;
+    const year = Number(form.get("leave_year"));
+    const days = Number(String(form.get("days") ?? "").trim());
+    const kind = String(form.get("kind") ?? "");
+    const reason = String(form.get("reason") ?? "").trim();
+    if (!person) return { ok: false, message: "Pick a person." };
+    if (!LEAVE_TYPES.includes(type)) return { ok: false, message: "Pick a leave type." };
+    if (!Number.isFinite(days) || days === 0) return { ok: false, message: "Enter the days to add, or a minus number to take away." };
+    if (!reason) return { ok: false, message: "Add a reason." };
+    const supabase = await createClient();
+    const { error } = await supabase.rpc("hr_adjust_leave", {
+      p_user: person,
+      p_type: type,
+      p_year: year,
+      p_days: days,
+      p_kind: kind,
+      p_reason: reason,
+    });
+    if (error) return hrFail(error);
+    return done("Balance updated.");
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function hrCarryForward(toYear: number): Promise<ActionState> {
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.rpc("hr_carry_forward", { p_to_year: toYear });
+    if (error) return hrFail(error);
+    return done(`Carried forward for ${Number(data ?? 0)} balance(s). Running it again updates the amounts.`);
   } catch (e) {
     return fail(e);
   }

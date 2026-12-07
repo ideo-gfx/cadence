@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Badge, Button, Checkbox, Input, Notice, Select, cx } from "@/components/ui";
+import { Badge, Button, Checkbox, Field, Input, Notice, Select, cx } from "@/components/ui";
 import type { Profile } from "@/lib/supabase/server";
-import { addPerson, updatePerson, type ActionState } from "./actions";
+import { addPerson, updateHrDetails, updatePerson, type ActionState } from "./actions";
 
 type Manager = { id: string; name: string; isManager: boolean };
 
@@ -74,7 +74,7 @@ function Status({ state }: { state: ActionState }) {
   return <Notice tone={state.ok ? "success" : "danger"}>{state.message}</Notice>;
 }
 
-export function AddPersonForm({ managers }: { managers: Manager[] }) {
+export function AddPersonForm({ managers, detailsReady }: { managers: Manager[]; detailsReady: boolean }) {
   const [state, action, pending] = useActionState(addPerson, null);
   return (
     <form action={action} className="space-y-3">
@@ -85,6 +85,19 @@ export function AddPersonForm({ managers }: { managers: Manager[] }) {
         <RoleSelect />
         <ManagerSelect managers={managers} />
       </div>
+      {detailsReady && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Employee ID">
+            <Input name="employee_code" placeholder="Optional" />
+          </Field>
+          <Field label="Designation">
+            <Input name="designation" placeholder="e.g. Visual designer" />
+          </Field>
+          <Field label="Joining date">
+            <Input name="joined_on" type="date" />
+          </Field>
+        </div>
+      )}
       <div className="flex items-center gap-3">
         <Button disabled={pending}>{pending ? "Adding…" : "Add person"}</Button>
         <Status state={state} />
@@ -147,5 +160,59 @@ export function PersonRow({
         <Status state={state} />
       </div>
     </form>
+  );
+}
+
+/** HR details for one person: ID, designation, joining date, last working day. */
+export function HrDetailsForm({ person, warning }: { person: Profile; warning?: string }) {
+  const [state, action, pending] = useActionState(updateHrDetails, null);
+  return (
+    <form action={action} className="space-y-3">
+      <input type="hidden" name="id" value={person.id} />
+      <div className="grid gap-3 sm:grid-cols-4">
+        <Field label="Employee ID">
+          <Input name="employee_code" defaultValue={person.employee_code ?? ""} />
+        </Field>
+        <Field label="Designation">
+          <Input name="designation" defaultValue={person.designation ?? ""} />
+        </Field>
+        <Field label="Joining date">
+          <Input name="joined_on" type="date" defaultValue={person.joined_on ?? ""} />
+        </Field>
+        <Field label="Last working day" hint="Leave empty unless they're leaving">
+          <Input name="last_working_day" type="date" defaultValue={person.last_working_day ?? ""} />
+        </Field>
+      </div>
+      {warning && <Notice tone="danger">{warning}</Notice>}
+      <div className="flex flex-wrap items-center gap-3">
+        <Button variant="secondary" size="sm" disabled={pending}>
+          {pending ? "Saving…" : "Save HR details"}
+        </Button>
+        <Status state={state} />
+      </div>
+    </form>
+  );
+}
+
+/** What HR sees for someone: who they are and their HR details. Roles stay with admins. */
+export function HrPersonRow({ person, managerName, warning }: { person: Profile; managerName?: string; warning?: string }) {
+  return (
+    <div className={cx("space-y-3", !person.active && "opacity-60")}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span>
+          <span className="text-sm font-medium text-fg">{person.full_name || person.email}</span>
+          <span className="ml-2 text-xs text-muted">
+            {person.email}
+            {managerName && ` · reports to ${managerName}`}
+          </span>
+        </span>
+        <span className="flex gap-1.5">
+          <Badge>{person.role === "executive" ? "Leadership" : person.role === "manager" ? "Manager" : "Employee"}</Badge>
+          {person.is_hr && <Badge tone="secondary">HR</Badge>}
+          {!person.active && <Badge>Inactive</Badge>}
+        </span>
+      </div>
+      <HrDetailsForm person={person} warning={warning} />
+    </div>
   );
 }

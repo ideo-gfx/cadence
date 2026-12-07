@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { remindManagers, remindPeople, runDailyReport } from "@/lib/jobs";
+import { offboardLeavers, remindManagers, remindPeople, runDailyReport } from "@/lib/jobs";
 import { teamToday } from "@/lib/workday";
 
 // Called by Vercel Cron (see vercel.json). Vercel sends
@@ -9,6 +9,7 @@ const jobs = {
   report: runDailyReport,
   "remind-people": remindPeople,
   "remind-managers": remindManagers,
+  offboard: offboardLeavers,
 } as const;
 
 export const dynamic = "force-dynamic";

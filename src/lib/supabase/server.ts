@@ -14,6 +14,11 @@ export type Profile = {
   /** HR access: everyone's leave and hours, leave allowances and holidays (migration 0010). */
   is_hr: boolean;
   active: boolean;
+  /** HR details (migration 0011). Missing before it runs. */
+  employee_code?: string;
+  designation?: string;
+  joined_on?: string | null;
+  last_working_day?: string | null;
   can_manage_projects: boolean;
   /** Set when an admin gave a temporary password; cleared once they choose their own. */
   must_change_password: boolean;
@@ -109,6 +114,10 @@ export const canReviewDays = (p: Profile) => p.role === "manager" || p.backup_fo
 
 /** Can edit leave allowances and company holidays, and see everyone's leave. */
 export const canManageLeave = (p: Profile) => p.is_admin || p.is_hr;
+
+/** Sees everyone's attendance: HR, admins and leadership. Managers see their team. */
+export const seesAllAttendance = (p: Profile) => p.is_admin || p.is_hr || p.role === "executive";
+export const canSeeAttendance = (p: Profile) => seesAllAttendance(p) || p.role === "manager";
 
 /** Can edit the projects list. */
 export const canEditProjects = (p: Profile) => p.is_admin || p.role === "manager" || p.can_manage_projects;

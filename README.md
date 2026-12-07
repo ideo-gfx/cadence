@@ -15,6 +15,8 @@ Stack: Next.js (App Router) · Supabase (Postgres + email sign-in) · Vercel · 
 - [ ] Phase 6: Pilot with the IDEO Graphics team
 - [ ] Phase 7: Leave tracking and insights
 - [x] First sign-in: temporary passwords must be changed (run `supabase/migrations/0009_first_sign_in.sql`)
+- [x] HR access: HR flag, everyone's leave, leave setup for HR (run `supabase/migrations/0010_hr_access.sql`)
+- [x] HR: attendance register + CSV, April–March leave year, carry-forward, pro-rata, adjustments, onboarding/offboarding, HR summary (run `supabase/migrations/0011_hr_lifecycle.sql`)
 
 ## Design
 

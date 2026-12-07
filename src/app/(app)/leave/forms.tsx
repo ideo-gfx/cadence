@@ -7,6 +7,11 @@ import { formatDay } from "@/lib/workday";
 import {
   addHoliday,
   cancelLeave,
+  hrAdjustLeave,
+  hrCancelLeave,
+  hrCarryForward,
+  hrDecideLeave,
+  hrRecordLeave,
   removeHoliday,
   requestLeave,
   reviewLeave,
@@ -208,7 +213,14 @@ export function RemoveHolidayButton({ date }: { date: string }) {
   );
 }
 
-export function PolicyForm({ policy }: { policy: Record<LeaveType, number | null> }) {
+export function PolicyForm({
+  policy,
+  caps,
+}: {
+  policy: Record<LeaveType, number | null>;
+  /** Carry-forward caps, once migration 0011 has run. */
+  caps?: Record<LeaveType, number | null>;
+}) {
   const [state, action, pending] = useActionState(updatePolicy, null);
   return (
     <form action={action} className="space-y-4">
@@ -227,6 +239,23 @@ export function PolicyForm({ policy }: { policy: Record<LeaveType, number | null
           </Field>
         ))}
       </div>
+      {caps && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {LEAVE_TYPES.map((t) => (
+            <Field key={t} label={`${leaveTypeLabel[t]} carry-forward cap`}>
+              <Input
+                name={`${t}_carry`}
+                type="number"
+                min={0}
+                max={365}
+                step={0.5}
+                defaultValue={caps[t] ?? ""}
+                placeholder="Doesn't carry"
+              />
+            </Field>
+          ))}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <Button size="sm" variant="secondary" disabled={pending}>
           {pending ? "Saving…" : "Save allowances"}
@@ -234,5 +263,200 @@ export function PolicyForm({ policy }: { policy: Record<LeaveType, number | null
         <Status state={state} />
       </div>
     </form>
+  );
+}
+
+type PersonOption = { id: string; name: string };
+
+function PersonSelect({ people }: { people: PersonOption[] }) {
+  return (
+    <Select name="user_id" defaultValue="" required>
+      <option value="" disabled>
+        Pick a person
+      </option>
+      {people.map((p) => (
+        <option key={p.id} value={p.id}>
+          {p.name}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
+/** HR: record leave someone already took or phoned in. It's approved straight away. */
+export function HrRecordLeaveForm({ people, today }: { people: PersonOption[]; today: string }) {
+  const [state, action, pending] = useActionState(hrRecordLeave, null);
+  const [half, setHalf] = useState(false);
+  const [starts, setStarts] = useState(today);
+  return (
+    <form action={action} className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-[1fr_9rem_10rem_10rem]">
+        <Field label="Person">
+          <PersonSelect people={people} />
+        </Field>
+        <Field label="Type">
+          <Select name="leave_type" defaultValue="sick">
+            {LEAVE_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {leaveTypeLabel[t]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="From">
+          <Input name="starts_on" type="date" required value={starts} onChange={(e) => setStarts(e.target.value)} />
+        </Field>
+        <Field label="To">
+          <Input name="ends_on" type="date" disabled={half} min={starts} defaultValue={today} />
+        </Field>
+      </div>
+      <Checkbox name="half_day" label="Half day" checked={half} onChange={(e) => setHalf(e.target.checked)} />
+      <Field label="Note for the record">
+        <Input name="reason" required placeholder="e.g. Called in sick, told HR by phone" />
+      </Field>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button size="sm" disabled={pending}>
+          {pending ? "Recording…" : "Record leave"}
+        </Button>
+        <Status state={state} />
+      </div>
+    </form>
+  );
+}
+
+/** HR: add or take away days, such as an opening balance or a correction. */
+export function HrAdjustForm({ people, years }: { people: PersonOption[]; years: { value: number; label: string }[] }) {
+  const [state, action, pending] = useActionState(hrAdjustLeave, null);
+  return (
+    <form action={action} className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-[1fr_9rem_8rem_10rem]">
+        <Field label="Person">
+          <PersonSelect people={people} />
+        </Field>
+        <Field label="Type">
+          <Select name="leave_type" defaultValue="earned">
+            {LEAVE_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {leaveTypeLabel[t]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Days" hint="Minus to take away">
+          <Input name="days" type="number" step={0.5} required placeholder="e.g. 3 or -1" />
+        </Field>
+        <Field label="Leave year">
+          <Select name="leave_year" defaultValue={String(years[0]?.value)}>
+            {years.map((y) => (
+              <option key={y.value} value={y.value}>
+                {y.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-[12rem_1fr]">
+        <Field label="Kind">
+          <Select name="kind" defaultValue="opening">
+            <option value="opening">Opening balance</option>
+            <option value="correction">Correction</option>
+            <option value="encashment">Encashed</option>
+          </Select>
+        </Field>
+        <Field label="Reason">
+          <Input name="reason" required placeholder="e.g. Balance carried over from the old worksheet" />
+        </Field>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button size="sm" variant="secondary" disabled={pending}>
+          {pending ? "Saving…" : "Adjust balance"}
+        </Button>
+        <Status state={state} />
+      </div>
+    </form>
+  );
+}
+
+export function CarryForwardButton({ toYear, label }: { toYear: number; label: string }) {
+  const [pending, start] = useTransition();
+  const [result, setResult] = useState<ActionState>(null);
+  return (
+    <span className="flex flex-wrap items-center gap-3">
+      <Button size="sm" variant="secondary" disabled={pending} onClick={() => start(async () => setResult(await hrCarryForward(toYear)))}>
+        {pending ? "Carrying forward…" : label}
+      </Button>
+      <Status state={result} />
+    </span>
+  );
+}
+
+/** HR: anyone's request, with approve or decline (waiting) and cancel, each with a note. */
+export function HrLeaveRow({ row, canDecide, canCancel }: { row: LeaveRow; canDecide: boolean; canCancel: boolean }) {
+  const [mode, setMode] = useState<"approve" | "decline" | "cancel" | null>(null);
+  const [note, setNote] = useState("");
+  const [result, setResult] = useState<ActionState>(null);
+  const [pending, start] = useTransition();
+  const submit = () =>
+    start(async () => {
+      const res =
+        mode === "cancel" ? await hrCancelLeave(row.id, note) : await hrDecideLeave(row.id, mode === "approve", note);
+      setResult(res);
+      if (res?.ok) setMode(null);
+    });
+  return (
+    <div className="space-y-2">
+      <Summary row={row} />
+      {row.reason && <p className="text-sm text-fg-secondary">{row.reason}</p>}
+      {row.reviewNote && row.state !== "pending" && (
+        <p className="text-xs text-muted">Note: {row.reviewNote}</p>
+      )}
+      {mode ? (
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+        >
+          <div className="min-w-0 flex-1 basis-64">
+            <Input
+              autoFocus
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder={mode === "cancel" ? "Why is it being cancelled?" : "Note for the record"}
+              aria-label="Note"
+            />
+          </div>
+          <Button size="sm" disabled={pending || !note.trim()}>
+            {mode === "approve" ? "Approve" : mode === "decline" ? "Decline" : "Cancel leave"}
+          </Button>
+          <Button size="sm" variant="ghost" type="button" onClick={() => setMode(null)}>
+            Back
+          </Button>
+        </form>
+      ) : (
+        (canDecide || canCancel) &&
+        !result?.ok && (
+          <div className="flex flex-wrap items-center gap-2">
+            {canDecide && (
+              <>
+                <Button size="sm" variant="secondary" onClick={() => setMode("approve")}>
+                  Approve as HR
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setMode("decline")}>
+                  Decline
+                </Button>
+              </>
+            )}
+            {canCancel && (
+              <Button size="sm" variant="ghost" onClick={() => setMode("cancel")}>
+                Cancel leave
+              </Button>
+            )}
+          </div>
+        )
+      )}
+      <Status state={result} />
+    </div>
   );
 }

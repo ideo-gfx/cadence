@@ -1,11 +1,27 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { Card, EmptyState, Eyebrow, cx } from "@/components/ui";
-import { formatDays, isMissingSetup, leaveTypeLabel, type LeaveState, type LeaveType } from "@/lib/leave";
-import { canReviewDays, createClient, getProfile, type Profile } from "@/lib/supabase/server";
+import {
+  LEAVE_TYPES,
+  adjustmentKindLabel,
+  formatDays,
+  isMissingSetup,
+  leaveTypeLabel,
+  leaveYearLabel,
+  leaveYearOf,
+  leaveYearStarts,
+  type AdjustmentKind,
+  type LeaveState,
+  type LeaveType,
+} from "@/lib/leave";
+import { canManageLeave, canReviewDays, createClient, getProfile, type Profile } from "@/lib/supabase/server";
 import { addDays, formatDay, teamToday } from "@/lib/workday";
 import {
+  CarryForwardButton,
   HolidayForm,
+  HrAdjustForm,
+  HrLeaveRow,
+  HrRecordLeaveForm,
   MyLeaveRow,
   PolicyForm,
   RemoveHolidayButton,
@@ -27,7 +43,26 @@ type RequestRow = {
   state: LeaveState;
   review_note: string;
 };
-type Balance = { leave_type: LeaveType; allowance: number | null; used: number; pending: number };
+type Balance = {
+  leave_type: LeaveType;
+  allowance: number | null;
+  used: number;
+  pending: number;
+  /** From migration 0011: days added or taken away by HR this leave year. */
+  adjusted?: number;
+};
+type Adjustment = {
+  id: string;
+  user_id: string;
+  leave_type: LeaveType;
+  days: number;
+  kind: AdjustmentKind;
+  reason: string;
+  created_at: string;
+};
+type PersonBalance = Balance & { user_id: string };
+
+const trimDays = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 /** How far ahead "Who's away" looks. */
 const AHEAD_DAYS = 30;
@@ -37,24 +72,47 @@ export default async function LeavePage() {
   if (!profile) redirect("/");
 
   const today = teamToday();
-  const year = Number(today.slice(0, 4));
+  // Leave years run April to March (migration 0011), named by the year they start in.
+  const year = leaveYearOf(today);
+  const yearStart = leaveYearStarts(year);
+  const calendarYear = Number(today.slice(0, 4));
   const logsDays = profile.role !== "executive";
   const reviewer = canReviewDays(profile);
-  const seesTeam = reviewer || profile.role !== "employee" || profile.is_admin;
+  const seesTeam = reviewer || profile.role !== "employee" || profile.is_admin || profile.is_hr;
+  // HR and admins keep the allowances and holidays, and see everyone's leave.
+  const managesLeave = canManageLeave(profile);
 
   const supabase = await createClient();
-  const [{ data: balanceData }, { data: requestData, error: requestError }, { data: peopleData }, { data: holidayData }, { data: policyData }] =
-    await Promise.all([
+  const [
+    { data: balanceData },
+    { data: requestData, error: requestError },
+    { data: peopleData },
+    { data: holidayData },
+    { data: policyData },
+    { data: everyoneData },
+    { data: adjustmentData },
+  ] = await Promise.all([
       logsDays ? supabase.rpc("leave_balance", { p_year: year }) : Promise.resolve({ data: [] }),
       // Row-level security returns my requests plus those I may see.
       supabase
         .from("leave_requests")
         .select("id, user_id, leave_type, starts_on, ends_on, half_day, days, reason, state, review_note")
-        .gte("ends_on", `${year - 1}-12-01`)
+        .gte("ends_on", addDays(yearStart, -31))
         .order("starts_on", { ascending: false }),
       supabase.from("profiles").select("*"),
-      supabase.from("holidays").select("holiday_date, name").gte("holiday_date", `${year}-01-01`).order("holiday_date"),
-      profile.is_admin ? supabase.from("leave_policy").select("leave_type, days_per_year") : Promise.resolve({ data: [] }),
+      supabase.from("holidays").select("holiday_date, name").gte("holiday_date", `${calendarYear}-01-01`).order("holiday_date"),
+      managesLeave ? supabase.from("leave_policy").select("*") : Promise.resolve({ data: [] }),
+      // Everyone's balances come from migration 0010; before it runs this returns nothing.
+      managesLeave ? supabase.rpc("leave_balances", { p_year: year }) : Promise.resolve({ data: [] }),
+      // Adjustments come from migration 0011; before it runs this returns nothing.
+      managesLeave
+        ? supabase
+            .from("leave_adjustments")
+            .select("id, user_id, leave_type, days, kind, reason, created_at")
+            .gte("leave_year", year - 1)
+            .order("created_at", { ascending: false })
+            .limit(30)
+        : Promise.resolve({ data: [] }),
     ]);
 
   // The leave tables come from migration 0008. Until it's run, say so plainly.
@@ -119,6 +177,35 @@ export default async function LeavePage() {
     ]),
   ) as Record<LeaveType, number | null>;
   const holidays = (holidayData ?? []) as { holiday_date: string; name: string }[];
+  // HR tools need migration 0011, which adds the carry-forward cap to the policy.
+  const hrReady = managesLeave && (policyData ?? []).some((p) => "carry_forward_max" in p);
+  const caps = hrReady
+    ? (Object.fromEntries(
+        ((policyData ?? []) as { leave_type: LeaveType; carry_forward_max: number | null }[]).map((p) => [
+          p.leave_type,
+          p.carry_forward_max === null ? null : Number(p.carry_forward_max),
+        ]),
+      ) as Record<LeaveType, number | null>)
+    : undefined;
+  const adjustments = (adjustmentData ?? []) as Adjustment[];
+  const personOptions = people
+    .filter((p) => p.active && p.role !== "executive")
+    .sort((a, b) => (a.full_name || a.email).localeCompare(b.full_name || b.email))
+    .map((p) => ({ id: p.id, name: p.full_name || p.email }));
+
+  // Everyone's leave, for HR and admins: balances per person and this year's requests.
+  const everyone = new Map<string, Map<LeaveType, PersonBalance>>();
+  for (const b of (everyoneData ?? []) as PersonBalance[]) {
+    if (!everyone.has(b.user_id)) everyone.set(b.user_id, new Map());
+    everyone.get(b.user_id)!.set(b.leave_type, b);
+  }
+  const everyoneRows = [...everyone.keys()].sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+  const stateOrder: Record<LeaveState, number> = { pending: 0, approved: 1, declined: 2, cancelled: 3 };
+  const allRequests = managesLeave
+    ? requests
+        .filter((r) => r.starts_on >= yearStart || r.ends_on >= today)
+        .sort((a, b) => stateOrder[a.state] - stateOrder[b.state] || b.starts_on.localeCompare(a.starts_on))
+    : [];
 
   return (
     <AppShell
@@ -128,7 +215,7 @@ export default async function LeavePage() {
       {logsDays && (
         <>
           <section>
-            <Eyebrow>Your balance for {year}</Eyebrow>
+            <Eyebrow>Your balance, {leaveYearLabel(year)}</Eyebrow>
             <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
               {balances.map((b) => {
                 const allowance = b.allowance === null ? null : Number(b.allowance);
@@ -143,6 +230,8 @@ export default async function LeavePage() {
                       {formatDays(Number(b.used))} taken
                       {Number(b.pending) > 0 && `, ${formatDays(Number(b.pending))} waiting`}
                       {allowance !== null && ` of ${allowance}`}
+                      {Number(b.adjusted ?? 0) !== 0 &&
+                        ` (incl. ${Number(b.adjusted) > 0 ? "+" : ""}${Number(b.adjusted)} from HR)`}
                     </p>
                   </Card>
                 );
@@ -229,12 +318,141 @@ export default async function LeavePage() {
         </section>
       )}
 
+      {managesLeave && everyoneRows.length > 0 && (
+        <section className="mt-12">
+          <Eyebrow>Everyone&apos;s balance, {leaveYearLabel(year)}</Eyebrow>
+          <Card className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[36rem] text-left text-sm">
+              <thead>
+                <tr className="border-b border-line-subtle text-xs text-muted">
+                  <th className="p-3 font-medium">Person</th>
+                  {LEAVE_TYPES.map((t) => (
+                    <th key={t} className="p-3 font-medium">
+                      {leaveTypeLabel[t]}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line-subtle">
+                {everyoneRows.map((id) => (
+                  <tr key={id}>
+                    <td className="p-3 text-fg">{nameOf(id)}</td>
+                    {LEAVE_TYPES.map((t) => {
+                      const b = everyone.get(id)?.get(t);
+                      if (!b) return <td key={t} className="p-3 text-muted">–</td>;
+                      const used = Number(b.used);
+                      const pending = Number(b.pending);
+                      const allowance = b.allowance === null ? null : Number(b.allowance);
+                      const left = allowance === null ? null : allowance - used - pending;
+                      return (
+                        <td key={t} className="p-3 text-fg-secondary">
+                          <span className={cx(left !== null && left <= 0 && "text-warning")}>
+                            {left === null ? `${formatDays(used)} taken` : `${formatDays(left)} left`}
+                          </span>
+                          {(allowance !== null || pending > 0) && (
+                            <span className="block text-xs text-muted">
+                              {allowance !== null && `${trimDays(used)} of ${allowance} taken`}
+                              {allowance !== null && pending > 0 && ", "}
+                              {pending > 0 && `${trimDays(pending)} waiting`}
+                            </span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+        </section>
+      )}
+
+      {hrReady && (
+        <section className="mt-12">
+          <Eyebrow>HR tools</Eyebrow>
+          <Card className="mt-3 divide-y divide-line-subtle">
+            <div className="p-5">
+              <h3 className="text-sm font-semibold text-fg">Record leave for someone</h3>
+              <p className="mb-4 mt-1 text-sm text-fg-secondary">
+                For leave phoned in or taken before Cadence. It&apos;s approved straight away and fills in their days.
+                Allowances aren&apos;t checked, so look at their balance first.
+              </p>
+              <HrRecordLeaveForm people={personOptions} today={today} />
+            </div>
+            <div className="p-5">
+              <h3 className="text-sm font-semibold text-fg">Adjust a balance</h3>
+              <p className="mb-4 mt-1 text-sm text-fg-secondary">
+                Add an opening balance when someone starts on Cadence, correct a mistake, or take away encashed days.
+              </p>
+              <HrAdjustForm
+                people={personOptions}
+                years={[
+                  { value: year, label: leaveYearLabel(year) },
+                  { value: year - 1, label: leaveYearLabel(year - 1) },
+                ]}
+              />
+            </div>
+            <div className="p-5">
+              <h3 className="text-sm font-semibold text-fg">Carry forward</h3>
+              <p className="mb-4 mt-1 text-sm text-fg-secondary">
+                Moves unused leave from {leaveYearLabel(year - 1)} into {leaveYearLabel(year)}, up to each type&apos;s cap
+                below. Run it once the old year has closed in April; running it again updates the amounts.
+              </p>
+              <CarryForwardButton toYear={year} label={`Carry forward into ${leaveYearLabel(year)}`} />
+            </div>
+            {adjustments.length > 0 && (
+              <div className="p-5">
+                <h3 className="text-sm font-semibold text-fg">Recent balance changes</h3>
+                <ul className="mt-3 space-y-1.5">
+                  {adjustments.map((a) => (
+                    <li key={a.id} className="flex flex-wrap gap-x-3 text-sm">
+                      <span className="font-medium text-fg">{nameOf(a.user_id)}</span>
+                      <span className="text-fg-secondary">
+                        {Number(a.days) > 0 ? "+" : ""}
+                        {Number(a.days)} {leaveTypeLabel[a.leave_type].toLowerCase()}
+                      </span>
+                      <span className="text-muted">
+                        {adjustmentKindLabel[a.kind]}
+                        {a.reason && `: ${a.reason}`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </Card>
+        </section>
+      )}
+
+      {managesLeave && (
+        <section className="mt-12">
+          <Eyebrow>Everyone&apos;s requests ({allRequests.length})</Eyebrow>
+          {allRequests.length === 0 ? (
+            <p className="mt-3 text-sm text-muted">No leave requested this year yet.</p>
+          ) : (
+            <Card className="mt-3 overflow-hidden">
+              <ul className="divide-y divide-line-subtle">
+                {allRequests.map((r) => (
+                  <li key={r.id} className="p-4">
+                    <HrLeaveRow
+                      row={toRow(r, true)}
+                      canDecide={hrReady && r.state === "pending"}
+                      canCancel={hrReady && (r.state === "pending" || r.state === "approved")}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </section>
+      )}
+
       <section className="mt-12">
         <Eyebrow>Company holidays {year}</Eyebrow>
         <Card className="mt-3 overflow-hidden">
           {holidays.length === 0 ? (
             <p className="p-4 text-sm text-muted">
-              {profile.is_admin ? "Add the holidays the team gets off." : "No holidays added yet."}
+              {managesLeave ? "Add the holidays the team gets off." : "No holidays added yet."}
             </p>
           ) : (
             <ul className="divide-y divide-line-subtle">
@@ -244,7 +462,7 @@ export default async function LeavePage() {
                     {formatDay(h.holiday_date, { weekday: "short", day: "numeric", month: "short" })}
                   </span>
                   <span className="text-sm text-fg">{h.name}</span>
-                  {profile.is_admin && (
+                  {managesLeave && (
                     <span className="ml-auto">
                       <RemoveHolidayButton date={h.holiday_date} />
                     </span>
@@ -253,7 +471,7 @@ export default async function LeavePage() {
               ))}
             </ul>
           )}
-          {profile.is_admin && (
+          {managesLeave && (
             <div className="border-t border-line-subtle p-4">
               <HolidayForm />
             </div>
@@ -261,14 +479,16 @@ export default async function LeavePage() {
         </Card>
       </section>
 
-      {profile.is_admin && (
+      {managesLeave && (
         <section className="mt-12">
           <Eyebrow>Yearly allowances</Eyebrow>
           <Card className="mt-3 p-5">
             <p className="mb-4 text-sm text-fg-secondary">
-              The same for everyone, from January to December. Leave a box empty for no limit.
+              {hrReady
+                ? "The same for everyone, for each leave year (April to March). People who join during a year get a share by the months left. Leave a box empty for no limit; leave a cap empty if that type doesn't carry forward."
+                : "The same for everyone, from January to December. Leave a box empty for no limit."}
             </p>
-            <PolicyForm policy={policy} />
+            <PolicyForm policy={policy} caps={caps} />
           </Card>
         </section>
       )}

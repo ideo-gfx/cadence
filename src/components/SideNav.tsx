@@ -15,7 +15,9 @@ export type NavIcon =
   | "review"
   | "projects"
   | "access"
-  | "people";
+  | "people"
+  | "attendance"
+  | "hr";
 
 export type NavSection = { label?: string; items: { href: string; label: string; icon: NavIcon }[] };
 
@@ -301,6 +303,20 @@ const paths: Record<NavIcon | "menu" | "close" | "collapse" | "expand" | "signou
     </>
   ),
   insights: <path d="M4 20V10M10 20V4M16 20v-7M21 20H3" />,
+  attendance: (
+    <>
+      <rect x="3.5" y="5" width="17" height="15" rx="2" />
+      <path d="M8 3v4M16 3v4M3.5 10h17M8.5 15l2 2 4-4" />
+    </>
+  ),
+  hr: (
+    <>
+      <rect x="3.5" y="6" width="17" height="14" rx="2" />
+      <path d="M9 6V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6" />
+      <circle cx="12" cy="11.5" r="2" />
+      <path d="M8.5 17c.5-1.6 1.8-2.5 3.5-2.5s3 .9 3.5 2.5" />
+    </>
+  ),
   review: (
     <>
       <rect x="3.5" y="3.5" width="17" height="17" rx="2" />

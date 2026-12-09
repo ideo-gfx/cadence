@@ -3,7 +3,7 @@ import { AppShell } from "@/components/AppShell";
 import { Card, Eyebrow } from "@/components/ui";
 import { createClient, getProfile, homeFor, type Profile } from "@/lib/supabase/server";
 import { teamToday } from "@/lib/workday";
-import { AddPersonForm, HrDetailsForm, HrPersonRow, PersonRow } from "./forms";
+import { AddPersonForm, HrPersonRow, PersonRow } from "./forms";
 
 export default async function PeoplePage() {
   const profile = await getProfile();
@@ -70,19 +70,14 @@ export default async function PeoplePage() {
             {people.map((p) => (
               <li key={p.id} className="space-y-4 p-5">
                 {isAdmin ? (
-                  <>
-                    <PersonRow
-                      person={p}
-                      isSelf={p.id === profile.id}
-                      managers={managers.filter((m) => m.id !== p.id)}
-                      hrReady={hrReady}
-                    />
-                    {detailsReady && (
-                      <div className="border-t border-line-subtle pt-4">
-                        <HrDetailsForm person={p} warning={leavingWarning(p)} />
-                      </div>
-                    )}
-                  </>
+                  <PersonRow
+                    person={p}
+                    isSelf={p.id === profile.id}
+                    managers={managers.filter((m) => m.id !== p.id)}
+                    hrReady={hrReady}
+                    detailsReady={detailsReady}
+                    warning={leavingWarning(p)}
+                  />
                 ) : (
                   <HrPersonRow person={p} managerName={nameOf(p.manager_id)} warning={leavingWarning(p)} />
                 )}

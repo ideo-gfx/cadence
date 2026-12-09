@@ -111,11 +111,16 @@ export function PersonRow({
   isSelf,
   managers,
   hrReady,
+  detailsReady,
+  warning,
 }: {
   person: Profile;
   isSelf: boolean;
   managers: Manager[];
   hrReady: boolean;
+  /** Show the HR details in this form, so one Save covers everything (needs migration 0011). */
+  detailsReady: boolean;
+  warning?: string;
 }) {
   const [state, action, pending] = useActionState(updatePerson, null);
   return (
@@ -138,6 +143,26 @@ export function PersonRow({
           <TempPassword name="new_password" placeholder="New temporary password (leave empty to keep)" />
         </div>
       </div>
+      {detailsReady && (
+        <>
+          <input type="hidden" name="details_ready" value="1" />
+          <div className="grid gap-3 sm:grid-cols-4">
+            <Field label="Employee ID">
+              <Input name="employee_code" defaultValue={person.employee_code ?? ""} />
+            </Field>
+            <Field label="Designation">
+              <Input name="designation" defaultValue={person.designation ?? ""} />
+            </Field>
+            <Field label="Joining date">
+              <Input name="joined_on" type="date" defaultValue={person.joined_on ?? ""} />
+            </Field>
+            <Field label="Last working day" hint="Leave empty unless they're leaving">
+              <Input name="last_working_day" type="date" defaultValue={person.last_working_day ?? ""} />
+            </Field>
+          </div>
+          {warning && <Notice tone="danger">{warning}</Notice>}
+        </>
+      )}
       <div className="flex flex-wrap items-center gap-4">
         <Checkbox name="is_admin" defaultChecked={person.is_admin} disabled={isSelf} label="Admin" />
         {hrReady && (

@@ -164,13 +164,45 @@ export async function updatePerson(_prev: ActionState, form: FormData): Promise<
     if (newPassword && id !== me.id) await requirePasswordChange(admin, id);
     const promoted = await promoteManager(admin, fields.manager_id);
 
+    // HR details share this Save (admin view). Only call HR's function when something
+    // changed, so unchanged saves don't fill the HR audit trail.
+    let hrNote = "";
+    if (form.get("details_ready")) {
+      const d = readDetails(form);
+      const { data: before } = await supabase
+        .from("profiles")
+        .select("employee_code, designation, joined_on, last_working_day")
+        .eq("id", id)
+        .maybeSingle();
+      const changed =
+        (before?.employee_code ?? "") !== d.employee_code ||
+        (before?.designation ?? "") !== d.designation ||
+        (before?.joined_on ?? null) !== d.joined_on ||
+        (before?.last_working_day ?? null) !== d.last_working_day;
+      if (changed) {
+        const { data: cancelled, error: hrError } = await supabase.rpc("hr_update_person", {
+          p_id: id,
+          p_code: d.employee_code,
+          p_designation: d.designation,
+          p_joined: d.joined_on,
+          p_last_day: d.last_working_day,
+        });
+        if (hrError) return { ok: false, message: `Saved, but the HR details were not: ${hrError.message}` };
+        if (d.last_working_day && Number(cancelled ?? 0) > 0) {
+          hrNote = ` ${Number(cancelled)} leave request(s) after their last working day were cancelled.`;
+        }
+        revalidatePath("/attendance");
+        revalidatePath("/leave");
+      }
+    }
+
     revalidatePath("/people");
     const saved = newPassword
       ? id === me.id
         ? "Saved, with your new password."
         : "Saved. They'll choose their own password the next time they sign in."
       : "Saved.";
-    return { ok: true, message: saved + promotedNote(promoted) };
+    return { ok: true, message: saved + promotedNote(promoted) + hrNote };
   } catch (e) {
     return { ok: false, message: (e as Error).message };
   }

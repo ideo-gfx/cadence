@@ -1,7 +1,7 @@
 import { canEditProjects, canManageLeave, canSeeAttendance, homeFor, type Profile } from "@/lib/supabase/server";
+import { accessLabel, accessOf } from "@/lib/people";
 import { SideNav, type NavSection } from "./SideNav";
 
-const roleLabel = { employee: "Employee", manager: "Manager", executive: "Leadership" } as const;
 const homeLabel = { employee: "Today", manager: "Team", executive: "Reports" } as const;
 
 /** The side navigation. Rendered once by the (app) layout so it doesn't reload between screens. */
@@ -47,8 +47,7 @@ export function AppHeader({ profile, collapsed = false }: { profile: Profile; co
       account={{
         name: profile.full_name || profile.email,
         email: profile.email,
-        // The role, plus the access flags on top of it, e.g. "Manager · Admin · HR".
-        role: [roleLabel[profile.role], profile.is_admin && "Admin", profile.is_hr && "HR"].filter(Boolean).join(" · "),
+        role: accessLabel[accessOf(profile)],
       }}
     />
   );

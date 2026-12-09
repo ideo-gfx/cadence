@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { Badge, Button, Checkbox, Field, Input, Notice, Select, cx } from "@/components/ui";
-import { statusLabel, statusOf, tenureFor, type PersonStatus } from "@/lib/people";
+import { Badge, Button, Field, Input, Notice, Select, cx } from "@/components/ui";
+import { type AccessRole, ACCESS_ROLES, accessLabel, accessOf, statusLabel, statusOf, tenureFor, type PersonStatus } from "@/lib/people";
 import { formatDay } from "@/lib/workday";
 import { addPerson, updateHrDetails, updatePerson, type ActionState } from "./actions";
 
@@ -24,7 +24,6 @@ export type PersonView = {
 
 export type ManagerOption = { id: string; name: string; isManager: boolean };
 
-const roleLabel = { employee: "Employee", manager: "Manager", executive: "Leadership" } as const;
 const statusTone: Record<PersonStatus, "success" | "secondary" | "neutral"> = {
   active: "success",
   resigned: "secondary",
@@ -66,13 +65,19 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
-function RoleSelect({ value }: { value?: string }) {
+function RoleSelect({ value, hr, disabled }: { value?: AccessRole; hr: boolean; disabled?: boolean }) {
   return (
-    <Select name="role" defaultValue={value ?? "employee"} aria-label="Role">
-      <option value="employee">Employee</option>
-      <option value="manager">Manager</option>
-      <option value="executive">Leadership</option>
-    </Select>
+    <>
+      <Select name="access" defaultValue={value ?? "employee"} aria-label="Role" disabled={disabled}>
+        {ACCESS_ROLES.filter((r) => r !== "hr" || hr || value === "hr").map((r) => (
+          <option key={r} value={r}>
+            {accessLabel[r]}
+          </option>
+        ))}
+      </Select>
+      {/* Disabled selects aren't submitted, so keep your own role. */}
+      {disabled && value && <input type="hidden" name="access" value={value} />}
+    </>
   );
 }
 
@@ -231,7 +236,8 @@ function AddMemberForm({
         )}
         {isAdmin && (
           <Field label="Role">
-            <RoleSelect />
+            {detailsReady && <input type="hidden" name="hr_ready" value="1" />}
+            <RoleSelect hr={detailsReady} />
           </Field>
         )}
         <Field label="Reporting manager" className="sm:col-span-2">
@@ -314,9 +320,7 @@ export function PeopleList({
                     )}
                     <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
                       {p.email}
-                      {p.is_admin && <Badge tone="primary">Admin</Badge>}
-                      {p.is_hr && <Badge tone="secondary">HR</Badge>}
-                      {p.role !== "employee" && <Badge>{roleLabel[p.role]}</Badge>}
+                      <Badge tone={p.is_admin ? "primary" : p.is_hr ? "secondary" : "neutral"}>{accessLabel[accessOf(p)]}</Badge>
                     </span>
                   </td>
                   <td className="p-3">
@@ -441,7 +445,8 @@ function AdminEdit({
           <Input name="full_name" defaultValue={person.full_name} placeholder="Full name" />
         </Field>
         <Field label="Role">
-          <RoleSelect value={person.role} />
+          {hrReady && <input type="hidden" name="hr_ready" value="1" />}
+          <RoleSelect value={accessOf(person)} hr={hrReady} disabled={isSelf} />
         </Field>
         <Field label="Reporting manager" className="sm:col-span-2">
           <ManagerSelect managers={managers} value={person.manager_id} />
@@ -466,17 +471,6 @@ function AdminEdit({
       <Field label="New temporary password" hint="Leave empty to keep their password. They choose their own at next sign-in.">
         <TempPassword name="new_password" placeholder="New temporary password" />
       </Field>
-      <div className="flex flex-wrap items-center gap-4">
-        <Checkbox name="is_admin" defaultChecked={person.is_admin} disabled={isSelf} label="Admin" />
-        {hrReady && (
-          <>
-            <input type="hidden" name="hr_ready" value="1" />
-            <Checkbox name="is_hr" defaultChecked={person.is_hr} label="HR" />
-          </>
-        )}
-        {/* Disabled checkboxes aren't submitted, so keep your own flag on. */}
-        {isSelf && <input type="hidden" name="is_admin" value="on" />}
-      </div>
       <div className="flex flex-wrap items-center gap-3 border-t border-line-subtle pt-4">
         <Button disabled={pending}>{pending ? "Saving…" : "Save"}</Button>
         <Button type="button" variant="ghost" onClick={onClose}>
@@ -496,7 +490,7 @@ function HrEdit({ person, today, warning, onClose }: { person: PersonView; today
     <form action={action} className="space-y-4">
       <input type="hidden" name="id" value={person.id} />
       <p className="text-sm text-muted">
-        {person.email} · {roleLabel[person.role]}. Roles and reporting managers are set by an admin.
+        {person.email} · {accessLabel[accessOf(person)]}. Roles and reporting managers are set by an admin.
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Employee ID">

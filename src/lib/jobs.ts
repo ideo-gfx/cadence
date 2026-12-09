@@ -7,7 +7,7 @@ import { formatDay, isWorkingDay } from "./workday";
 // Scheduled jobs. Each runs at most once per date and kind (report_runs).
 // Pass the service-role client: these read and stamp everyone's days.
 
-export type JobKind = "report" | "reminder_people" | "reminder_managers" | "offboard";
+export type JobKind = "report" | "reminder_people" | "reminder_managers" | "offboard" | "leave-auto-approve";
 export type JobResult = { kind: JobKind; date: string; status: "done" | "skipped"; detail: string };
 
 /** Claims today's run, or returns false if it already ran. */
@@ -164,4 +164,19 @@ export async function offboardLeavers(db: SupabaseClient, today: string): Promis
     status: leavers.length ? "done" : "skipped",
     detail: leavers.length ? `Switched off ${leavers.length} leaver(s).` : "Nobody to switch off.",
   };
+}
+
+/**
+ * Nightly: leave the manager approved but HR hasn't answered in 3 days is approved
+ * automatically (migration 0012 does the work). Safe to run more than once.
+ */
+export async function autoApproveLeave(db: SupabaseClient, today: string): Promise<JobResult> {
+  const kind = "leave-auto-approve";
+  const { data, error } = await db.rpc("auto_approve_leave", { p_days: 3 });
+  if (error) {
+    if (/auto_approve_leave/.test(error.message)) return skip(kind, today, "Run migration 0012 first.");
+    throw new Error(error.message);
+  }
+  const n = Number(data ?? 0);
+  return { kind, date: today, status: n ? "done" : "skipped", detail: n ? `Auto-approved ${n} leave request(s).` : "Nothing to auto-approve." };
 }

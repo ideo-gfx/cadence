@@ -118,6 +118,7 @@ export default async function TeamPage({
         .from("leave_requests")
         .select("id", { count: "exact", head: true })
         .eq("state", "pending")
+        .is("manager_approved_at", null)
         .in("user_id", reviewable.map((p) => p.id))
     : { count: 0 };
 

@@ -35,6 +35,8 @@ export type LeaveRow = {
   days: number;
   reason: string;
   state: LeaveState;
+  /** Manager approved; HR's final approval is next. */
+  withHr?: boolean;
   reviewNote: string;
   canCancel?: boolean;
 };
@@ -97,7 +99,7 @@ function Summary({ row }: { row: LeaveRow }) {
       <span className="text-sm text-fg-secondary">{dateRange(row)}</span>
       <span className="text-sm text-muted">{formatDays(row.days)}</span>
       <Badge tone={stateTone[row.state]} className="sm:ml-auto">
-        {leaveStateLabel[row.state]}
+        {row.withHr ? "Waiting for HR" : leaveStateLabel[row.state]}
       </Badge>
     </div>
   );

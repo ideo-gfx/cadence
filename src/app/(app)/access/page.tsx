@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { accessLabel, accessOf } from "@/lib/people";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { Badge, Card, EmptyState, Eyebrow } from "@/components/ui";
@@ -24,7 +25,8 @@ const MATRIX: { what: string; employee: string; manager: string; executive: stri
   { what: "Edit the projects list", employee: "If granted", manager: "Yes", executive: "If granted", admin: "Yes", hr: "As their role" },
   { what: "Name a backup approver", employee: "No", manager: "Own team", executive: "No", admin: "Any manager", hr: "As their role" },
   { what: "Get the daily report", employee: "No", manager: "No", executive: "Yes", admin: "On screen", hr: "No" },
-  { what: "Add people, joining and leaving dates", employee: "No", manager: "No", executive: "No", admin: "Yes", hr: "Yes" },
+  { what: "Add people", employee: "No", manager: "No", executive: "No", admin: "Yes", hr: "No" },
+  { what: "Edit employee details, joining and leaving dates", employee: "No", manager: "No", executive: "No", admin: "Yes", hr: "Yes" },
   { what: "Change roles and reporting lines", employee: "No", manager: "No", executive: "No", admin: "Yes", hr: "No" },
 ];
 
@@ -84,11 +86,9 @@ export default async function AccessPage() {
         >
           {depth > 0 && <span aria-hidden className="text-muted">↳</span>}
           <span className="text-sm font-medium text-fg">{p.full_name || p.email}</span>
-          <Badge tone={p.role === "manager" ? "secondary" : p.role === "executive" ? "primary" : "neutral"}>
-            {roleLabel[p.role]}
+          <Badge tone={p.is_admin || p.role === "executive" ? "primary" : p.is_hr || p.role === "manager" ? "secondary" : "neutral"}>
+            {accessLabel[accessOf(p)]}
           </Badge>
-          {p.is_admin && <Badge tone="primary">Admin</Badge>}
-          {p.is_hr && <Badge tone="secondary">HR</Badge>}
           {kids.length > 0 && <span className="text-xs text-muted">{kids.length} reporting</span>}
           <span className="sm:ml-auto">
             {projectsByRole ? (

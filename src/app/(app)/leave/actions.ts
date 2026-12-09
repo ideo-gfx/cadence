@@ -36,7 +36,7 @@ export async function requestLeave(_prev: ActionState, form: FormData): Promise<
       p_reason: String(form.get("reason") ?? "").trim(),
     });
     if (error) return { ok: false, message: isMissingSetup(error) ? SETUP_MESSAGE : error.message };
-    return done(data?.state === "approved" ? "Leave booked." : "Sent to your manager for approval.");
+    return done(data?.state === "approved" ? "Leave booked." : data?.manager_approved_at ? "Sent to HR for approval." : "Sent to your manager for approval.");
   } catch (e) {
     return fail(e);
   }
@@ -48,7 +48,7 @@ export async function reviewLeave(id: string, approve: boolean, note: string): P
     const supabase = await createClient();
     const { error } = await supabase.rpc("review_leave", { p_id: id, p_approve: approve, p_note: note.trim() });
     if (error) return { ok: false, message: isMissingSetup(error) ? SETUP_MESSAGE : error.message };
-    return done(approve ? "Approved." : "Declined.");
+    return done(approve ? "Approved. HR gives the final approval." : "Declined.");
   } catch (e) {
     return fail(e);
   }

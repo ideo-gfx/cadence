@@ -2,12 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient, getProfile, type Role } from "@/lib/supabase/server";
+import { createClient, getProfile } from "@/lib/supabase/server";
+import { ACCESS_ROLES, storeAccess, type AccessRole, type BaseRole } from "@/lib/people";
 import { teamToday } from "@/lib/workday";
 
 export type ActionState = { ok: boolean; message: string } | null;
-
-const ROLES: Role[] = ["employee", "manager", "executive"];
 
 async function requireAdmin() {
   const me = await getProfile();
@@ -38,15 +37,18 @@ function readDetails(form: FormData) {
 /** "none" (or empty) means no reporting manager. */
 const NO_MANAGER = "none";
 
-function readFields(form: FormData, canSetRole = true) {
-  const role = String(form.get("role") ?? "employee") as Role;
+function readFields(form: FormData) {
   const managerId = String(form.get("manager_id") ?? "");
   return {
     full_name: String(form.get("full_name") ?? "").trim(),
-    // HR adds people as employees; an admin can pick the role.
-    role: canSetRole && ROLES.includes(role) ? role : "employee",
     manager_id: managerId && managerId !== NO_MANAGER ? managerId : null,
   };
+}
+
+/** The role type picked in the form: Employee, Manager, Leadership, Admin or HR. */
+function readAccess(form: FormData): AccessRole {
+  const a = String(form.get("access") ?? "employee") as AccessRole;
+  return ACCESS_ROLES.includes(a) ? a : "employee";
 }
 
 const MIN_PASSWORD = 8;
@@ -81,9 +83,11 @@ const promotedNote = (name: string | null) => (name ? ` ${name} is now a manager
 /** Adds a person with a starting password the admin shares with them. */
 export async function addPerson(_prev: ActionState, form: FormData): Promise<ActionState> {
   try {
-    const me = await requireAdminOrHr();
+    // Only admins add people.
+    await requireAdmin();
     const email = String(form.get("email") ?? "").trim().toLowerCase();
-    const fields = readFields(form, me.is_admin);
+    const fields = readFields(form);
+    const access = storeAccess(readAccess(form));
     if (!email.includes("@")) return { ok: false, message: "Enter a valid email." };
     if (!fields.full_name) return { ok: false, message: "Enter their name." };
     if (!String(form.get("manager_id") ?? "")) {
@@ -111,7 +115,7 @@ export async function addPerson(_prev: ActionState, form: FormData): Promise<Act
     // The sign-up trigger created the profile; now set role and manager.
     const { error: updateError } = await admin
       .from("profiles")
-      .update(fields)
+      .update({ ...fields, role: access.role, ...(form.get("hr_ready") ? { is_hr: access.is_hr } : {}), is_admin: access.is_admin })
       .eq("id", data.user.id);
     if (updateError) return { ok: false, message: updateError.message };
     await requirePasswordChange(admin, data.user.id);
@@ -141,7 +145,7 @@ export async function updatePerson(_prev: ActionState, form: FormData): Promise<
     const me = await requireAdmin();
     const id = String(form.get("id") ?? "");
     const fields = readFields(form);
-    const isAdmin = form.get("is_admin") === "on";
+    const access = readAccess(form);
     // Status replaces the old Active tick: Active, Resigned (serving notice, needs a last
     // working day) or Left (switched off, can't sign in).
     const status = String(form.get("status") ?? "active");
@@ -151,10 +155,7 @@ export async function updatePerson(_prev: ActionState, form: FormData): Promise<
       return { ok: false, message: "Enter the last working day for someone who has resigned." };
     }
     const lastDay = status === "active" ? null : (lwdAsked ?? teamToday());
-    // Only sent once migration 0010 has added the HR flag.
-    const hr = form.get("hr_ready") ? { is_hr: form.get("is_hr") === "on" } : {};
-
-    if (id === me.id && (!isAdmin || status !== "active")) {
+    if (id === me.id && (access !== "admin" || status !== "active")) {
       return { ok: false, message: "You can't remove your own admin access or mark yourself as resigned or left." };
     }
     if (fields.manager_id === id) return { ok: false, message: "Someone can't report to themselves." };
@@ -165,9 +166,18 @@ export async function updatePerson(_prev: ActionState, form: FormData): Promise<
 
     // Row-level security makes sure only admins can do this update.
     const supabase = await createClient();
+    const { data: cur } = await supabase.from("profiles").select("role").eq("id", id).single();
+    const stored = storeAccess(access, (cur?.role ?? "employee") as BaseRole);
     const { error } = await supabase
       .from("profiles")
-      .update({ ...fields, ...hr, is_admin: isAdmin, active })
+      .update({
+        ...fields,
+        role: stored.role,
+        is_admin: stored.is_admin,
+        // Only sent once migration 0010 has added the HR flag.
+        ...(form.get("hr_ready") ? { is_hr: stored.is_hr } : {}),
+        active,
+      })
       .eq("id", id);
     if (error) return { ok: false, message: error.message };
 

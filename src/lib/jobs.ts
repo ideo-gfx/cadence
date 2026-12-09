@@ -92,7 +92,7 @@ export async function remindManagers(db: SupabaseClient, today: string): Promise
   if (!(await claim(db, today, kind))) return skip(kind, today, "Already sent.");
 
   const [{ data: waiting }, { data: profiles }, { data: backups }] = await Promise.all([
-    db.from("days").select("user_id").eq("state", "submitted"),
+    db.from("days").select("user_id").eq("state", "submitted").is("manager_approved_at", null),
     db.from("profiles").select("id, email, manager_id, active"),
     db.from("approval_delegates").select("manager_id, delegate_id").lte("starts_on", today).gte("ends_on", today),
   ]);
@@ -167,7 +167,7 @@ export async function offboardLeavers(db: SupabaseClient, today: string): Promis
 }
 
 /**
- * Nightly: leave the manager approved but HR hasn't answered in 3 days is approved
+ * Nightly: leave and days the manager approved but HR hasn't answered in 3 days is approved
  * automatically (migration 0012 does the work). Safe to run more than once.
  */
 export async function autoApproveLeave(db: SupabaseClient, today: string): Promise<JobResult> {
@@ -177,6 +177,14 @@ export async function autoApproveLeave(db: SupabaseClient, today: string): Promi
     if (/auto_approve_leave/.test(error.message)) return skip(kind, today, "Run migration 0012 first.");
     throw new Error(error.message);
   }
+  const { data: dayCount, error: dayError } = await db.rpc("auto_approve_days", { p_days: 3 });
+  if (dayError && !/auto_approve_days/.test(dayError.message)) throw new Error(dayError.message);
   const n = Number(data ?? 0);
-  return { kind, date: today, status: n ? "done" : "skipped", detail: n ? `Auto-approved ${n} leave request(s).` : "Nothing to auto-approve." };
+  const d = Number(dayCount ?? 0);
+  return {
+    kind,
+    date: today,
+    status: n + d ? "done" : "skipped",
+    detail: n + d ? `Auto-approved ${n} leave request(s) and ${d} day(s).` : "Nothing to auto-approve.",
+  };
 }

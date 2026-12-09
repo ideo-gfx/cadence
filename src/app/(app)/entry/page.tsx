@@ -21,6 +21,7 @@ type DayRow = {
   status: DayStatus;
   note: string;
   state: DayState;
+  manager_approved_at: string | null;
   review_note: string;
   review_tasks: { description: string; note: string }[] | null;
   tasks: {
@@ -48,13 +49,13 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
   const [{ data: dayData }, { data: recentData }, { data: projectData }, { data: managerData }] = await Promise.all([
     supabase
       .from("days")
-      .select("id, work_date, status, note, state, review_note, review_tasks, tasks(position, description, project_id, project_other, hours, status, blocker)")
+      .select("id, work_date, status, note, state, manager_approved_at, review_note, review_tasks, tasks(position, description, project_id, project_other, hours, status, blocker)")
       .eq("user_id", profile.id)
       .eq("work_date", date)
       .maybeSingle(),
     supabase
       .from("days")
-      .select("work_date, state")
+      .select("work_date, state, manager_approved_at")
       .eq("user_id", profile.id)
       .gte("work_date", oldest)
       .lte("work_date", today),
@@ -65,6 +66,7 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
   ]);
 
   const day = dayData as DayRow | null;
+  const hrNow = new Set((recentData ?? []).filter((d) => d.state === "submitted" && d.manager_approved_at).map((d) => d.work_date as string));
   const stateByDate = new Map((recentData ?? []).map((d) => [d.work_date as string, d.state as DayState]));
   const usedProjects = new Set(day?.tasks.map((t) => t.project_id) ?? []);
   const projects = ((projectData ?? []) as (Project & { active: boolean })[])
@@ -80,6 +82,7 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
     status: day.status,
     note: day.note,
     state: day.state,
+    withHr: day.state === "submitted" && !!day.manager_approved_at,
     reviewNote: day.review_note,
     reviewTasks: day.review_tasks ?? [],
     tasks: [...day.tasks]
@@ -110,7 +113,7 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
           return {
             date: d,
             href: d === today ? "/entry" : `/entry?date=${d}`,
-            label: state ? dayStateLabel[state] : "Not started",
+            label: state === "submitted" && hrNow.has(d) ? "Waiting for HR" : state ? dayStateLabel[state] : "Not started",
             tone:
               state === "approved" ? "success" : state === "returned" ? "danger" : state === "submitted" ? "secondary" : "muted",
           };

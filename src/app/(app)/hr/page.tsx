@@ -6,6 +6,7 @@ import { isMonth, loadAttendance, monthBounds, monthLabel, monthOf, shiftMonth }
 import { LEAVE_TYPES, formatDays, leaveTypeLabel, type LeaveType } from "@/lib/leave";
 import { canManageLeave, createClient, getProfile, homeFor } from "@/lib/supabase/server";
 import { tenureFor } from "@/lib/people";
+import { DayQueue, type QueueDay } from "./day-queue";
 import { addDays, formatDay, teamToday } from "@/lib/workday";
 
 /** Days not submitted in a month before someone shows up as needing a nudge. */
@@ -54,7 +55,7 @@ export default async function HrSummaryPage({ searchParams }: { searchParams: Pr
   const { from, to } = monthBounds(month);
 
   const supabase = await createClient();
-  const [attendance, { data: requestData }, { data: auditData }, { data: balData }, { data: allocData }] = await Promise.all([
+  const [attendance, { data: requestData }, { data: auditData }, { data: balData }, { data: allocData }, { data: queueData }] = await Promise.all([
     loadAttendance(supabase, profile, month, today),
     supabase
       .from("leave_requests")
@@ -67,6 +68,8 @@ export default async function HrSummaryPage({ searchParams }: { searchParams: Pr
     supabase.rpc("leave_balances", {}),
     // From migration 0013; empty before it runs.
     supabase.rpc("hr_project_hours", { p_from: from, p_to: to }),
+    // From migration 0014; empty before it runs.
+    supabase.rpc("hr_day_queue"),
   ]);
 
   if (!attendance.ready) {
@@ -121,6 +124,14 @@ export default async function HrSummaryPage({ searchParams }: { searchParams: Pr
   const projects = [...byProject.entries()].sort((a, b) => b[1].hours - a[1].hours);
   const hoursLabel = (h: number) => `${Math.round(h * 10) / 10} h`;
   const autoIn = (iso: string) => Math.max(0, 3 - Math.floor((Date.now() - new Date(iso).getTime()) / 86400000));
+  const queue: QueueDay[] = ((queueData ?? []) as { id: string; user_id: string; work_date: string; status: string; hours: number; manager_approved_at: string }[]).map((d) => ({
+    id: d.id,
+    person: nameOf(d.user_id),
+    date: formatDay(d.work_date, { weekday: "short", day: "numeric", month: "short" }),
+    detail: Number(d.hours) > 0 ? `${Math.round(Number(d.hours) * 10) / 10} h` : d.status.replace(/_/g, " "),
+    autoIn: autoIn(d.manager_approved_at),
+    own: d.user_id === profile.id,
+  }));
   const horizon = addDays(today, AHEAD_DAYS);
   const away = requests.filter((r) => r.state === "approved" && r.ends_on >= today && r.starts_on <= horizon);
   const audit = (auditData ?? []) as AuditRow[];
@@ -147,6 +158,12 @@ export default async function HrSummaryPage({ searchParams }: { searchParams: Pr
         <Stat label="Leave days taken" value={formatDays(leaveTotal)} />
         <Stat label={`${MISSING_FLAG}+ days not submitted`} value={String(missing.length)} warn={missing.length > 0} />
       </div>
+
+      <section className="mt-12">
+        <Eyebrow>Worksheets waiting for HR ({queue.length})</Eyebrow>
+        <DayQueue days={queue} />
+        <p className="mt-2 text-xs text-muted">The reporting manager has approved these. You see hours only, not task details.</p>
+      </section>
 
       <section className="mt-12 grid gap-8 lg:grid-cols-2">
         <div>

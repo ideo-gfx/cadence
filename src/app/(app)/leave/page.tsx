@@ -3,6 +3,7 @@ import { AppShell } from "@/components/AppShell";
 import { Card, EmptyState, Eyebrow, cx } from "@/components/ui";
 import {
   LEAVE_TYPES,
+  dateRange,
   adjustmentKindLabel,
   formatDays,
   isMissingSetup,
@@ -27,7 +28,6 @@ import {
   RemoveHolidayButton,
   RequestLeaveForm,
   ReviewLeaveRow,
-  dateRange,
   type LeaveRow,
 } from "./forms";
 
@@ -249,7 +249,7 @@ export default async function LeavePage() {
                 Weekends and company holidays aren&apos;t counted.{" "}
                 {profile.manager_id
                   ? `${nameOf(profile.manager_id)} approves it.`
-                  : "You report to nobody, so it's booked straight away."}{" "}
+                  : "You report to nobody, so HR approves it."}{" "}
                 Approved leave fills in your days automatically.
               </p>
               <RequestLeaveForm today={today} />

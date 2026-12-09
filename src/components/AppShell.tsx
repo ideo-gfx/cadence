@@ -47,7 +47,8 @@ export function AppHeader({ profile, collapsed = false }: { profile: Profile; co
       account={{
         name: profile.full_name || profile.email,
         email: profile.email,
-        role: profile.is_hr ? `${roleLabel[profile.role]} · HR` : roleLabel[profile.role],
+        // The role, plus the access flags on top of it, e.g. "Manager · Admin · HR".
+        role: [roleLabel[profile.role], profile.is_admin && "Admin", profile.is_hr && "HR"].filter(Boolean).join(" · "),
       }}
     />
   );

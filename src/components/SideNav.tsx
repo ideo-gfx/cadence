@@ -198,7 +198,9 @@ export function SideNav({
             </div>
           </div>
           <div className={cx("mt-3 flex items-center justify-between gap-2", c)}>
-            <Badge tone="primary">{account.role}</Badge>
+            <Badge tone="primary" className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap" title={account.role}>
+              {account.role}
+            </Badge>
             <form action="/auth/signout" method="post">
               <Button variant="ghost" size="sm">
                 Sign out

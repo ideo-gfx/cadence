@@ -2,7 +2,7 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { Badge, Button, Checkbox, Field, Input, Notice, Select } from "@/components/ui";
-import { LEAVE_TYPES, formatDays, leaveStateLabel, leaveTypeLabel, type LeaveState, type LeaveType } from "@/lib/leave";
+import { LEAVE_TYPES, dateRange, formatDays, leaveStateLabel, leaveTypeLabel, type LeaveState, type LeaveType } from "@/lib/leave";
 import { formatDay } from "@/lib/workday";
 import {
   addHoliday,
@@ -47,11 +47,6 @@ const stateTone: Record<LeaveState, "neutral" | "primary" | "secondary" | "succe
   declined: "primary",
   cancelled: "neutral",
 };
-
-export function dateRange(r: Pick<LeaveRow, "startsOn" | "endsOn" | "halfDay">) {
-  if (r.startsOn === r.endsOn) return `${formatDay(r.startsOn)}${r.halfDay ? " (half day)" : ""}`;
-  return `${formatDay(r.startsOn)} to ${formatDay(r.endsOn)}`;
-}
 
 export function RequestLeaveForm({ today }: { today: string }) {
   const [state, action, pending] = useActionState(requestLeave, null);

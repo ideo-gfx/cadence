@@ -1,47 +1,69 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
-import { Card, Eyebrow } from "@/components/ui";
 import { createClient, getProfile, homeFor, type Profile } from "@/lib/supabase/server";
+import { statusOf } from "@/lib/people";
 import { teamToday } from "@/lib/workday";
-import { AddPersonForm, HrDetailsForm, HrPersonRow, PersonRow } from "./forms";
+import { AddMember, PeopleList, type ManagerOption, type PersonView } from "./people-list";
 
 export default async function PeoplePage() {
   const profile = await getProfile();
   if (!profile) redirect("/");
   if (!profile.is_admin && !profile.is_hr) redirect(homeFor[profile.role]);
   const isAdmin = profile.is_admin;
+  const today = teamToday();
 
   const supabase = await createClient();
   const [{ data }, { data: delegateData }] = await Promise.all([
-    supabase.from("profiles").select("*").order("active", { ascending: false }).order("full_name"),
-    supabase.from("approval_delegates").select("manager_id, delegate_id, ends_on").gte("ends_on", teamToday()),
+    supabase.from("profiles").select("*").order("full_name"),
+    supabase.from("approval_delegates").select("manager_id, delegate_id, ends_on").gte("ends_on", today),
   ]);
-  const people = (data ?? []) as Profile[];
+  const rows = (data ?? []) as Profile[];
   // The HR flag comes from migration 0010, HR details from 0011. Until they run, don't offer them.
-  const hrReady = (data ?? []).some((p) => "is_hr" in p);
-  const detailsReady = (data ?? []).some((p) => "joined_on" in p);
+  const hrReady = rows.some((p) => "is_hr" in p);
+  const detailsReady = rows.some((p) => "joined_on" in p);
+
+  const people: PersonView[] = rows
+    .map((p) => ({
+      id: p.id,
+      email: p.email,
+      full_name: p.full_name,
+      role: p.role,
+      manager_id: p.manager_id,
+      is_admin: p.is_admin,
+      is_hr: Boolean(p.is_hr),
+      active: p.active,
+      must_change_password: p.must_change_password,
+      employee_code: p.employee_code ?? "",
+      designation: p.designation ?? "",
+      joined_on: p.joined_on ?? null,
+      last_working_day: p.last_working_day ?? null,
+    }))
+    // Current people first, then those who've left; by name within each.
+    .sort(
+      (a, b) =>
+        Number(statusOf(a) === "left") - Number(statusOf(b) === "left") ||
+        (a.full_name || a.email).localeCompare(b.full_name || b.email),
+    );
+
   // Anyone active can be a manager. Picking an employee makes them a manager.
-  const managers = people
+  const managers: ManagerOption[] = people
     .filter((p) => p.active)
     .map((p) => ({ id: p.id, name: p.full_name || p.email, isManager: p.role !== "employee" }));
-  const nameOf = (id: string | null) => {
-    const p = people.find((x) => x.id === id);
-    return p ? p.full_name || p.email : undefined;
-  };
 
-  // Someone leaving who still manages people or backs up a manager: say so, so
-  // an admin moves the reporting lines before they go.
+  // Someone leaving who still manages people or backs up a manager: say so, so an
+  // admin moves the reporting lines before they go.
   const delegates = (delegateData ?? []) as { manager_id: string; delegate_id: string }[];
-  const leavingWarning = (p: Profile) => {
-    if (!p.last_working_day || !p.active) return undefined;
+  const warnings: Record<string, string> = {};
+  for (const p of people) {
+    if (!p.last_working_day || !p.active) continue;
     const reports = people.filter((x) => x.active && x.manager_id === p.id).length;
     const backups = delegates.filter((d) => d.delegate_id === p.id).length;
     const parts = [
       reports && `${reports} ${reports === 1 ? "person reports" : "people report"} to them`,
       backups && `they're a backup approver for ${backups} manager${backups === 1 ? "" : "s"}`,
     ].filter(Boolean);
-    return parts.length ? `Leaving, but ${parts.join(" and ")}. Ask an admin to move them before their last day.` : undefined;
-  };
+    if (parts.length) warnings[p.id] = `Leaving, but ${parts.join(" and ")}. Move them to someone else before their last day.`;
+  }
 
   return (
     <AppShell
@@ -49,53 +71,26 @@ export default async function PeoplePage() {
       title="People"
       description={
         isAdmin
-          ? "Who can sign in, their role, who they report to, and their HR details."
-          : "Add people, and keep their employee details, joining dates and last working days. Roles and reporting lines are set by an admin."
+          ? "Everyone in Cadence: their status, details and reporting manager."
+          : "Everyone in Cadence. You keep their employee details; roles and reporting managers are set by an admin."
       }
+      actions={<AddMember managers={managers} isAdmin={isAdmin} detailsReady={detailsReady} today={today} />}
     >
-      <section>
-        <Eyebrow>Add a person</Eyebrow>
-        <Card className="mt-3 p-5">
-          <p className="mb-4 text-sm text-fg-secondary">
-            Give them a temporary password and share it with them. The first time they sign in, Cadence asks them to choose their own before they can carry on.
-          </p>
-          <AddPersonForm managers={managers} detailsReady={detailsReady} />
-        </Card>
-      </section>
-
-      <section className="mt-12">
-        <Eyebrow>Everyone ({people.length})</Eyebrow>
-        <Card className="mt-3 overflow-hidden">
-          <ul className="divide-y divide-line-subtle">
-            {people.map((p) => (
-              <li key={p.id} className="space-y-4 p-5">
-                {isAdmin ? (
-                  <>
-                    <PersonRow
-                      person={p}
-                      isSelf={p.id === profile.id}
-                      managers={managers.filter((m) => m.id !== p.id)}
-                      hrReady={hrReady}
-                    />
-                    {detailsReady && (
-                      <div className="border-t border-line-subtle pt-4">
-                        <HrDetailsForm person={p} warning={leavingWarning(p)} />
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <HrPersonRow person={p} managerName={nameOf(p.manager_id)} warning={leavingWarning(p)} />
-                )}
-              </li>
-            ))}
-          </ul>
-        </Card>
-        {detailsReady && (
-          <p className="mt-3 text-xs text-muted">
-            Setting a last working day cancels any leave booked after it. The night after that day, Cadence switches the person off so they can&apos;t sign in; their history stays.
-          </p>
-        )}
-      </section>
+      <PeopleList
+        people={people}
+        managers={managers}
+        isAdmin={isAdmin}
+        hrReady={hrReady}
+        detailsReady={detailsReady}
+        myId={profile.id}
+        today={today}
+        warnings={warnings}
+      />
+      {detailsReady && (
+        <p className="mt-3 text-xs text-muted">
+          Tenure is counted from the joining date. Setting a last working day cancels leave booked after it, and Cadence switches the person off the night after that day. Their history stays.
+        </p>
+      )}
     </AppShell>
   );
 }

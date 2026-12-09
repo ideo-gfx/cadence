@@ -58,18 +58,26 @@ export function AppHeader({ profile, collapsed = false }: { profile: Profile; co
 export function AppShell({
   title,
   description,
+  actions,
   children,
 }: {
   /** Kept so screens can pass it; the header reads the profile itself. */
   profile?: Profile;
   title: string;
   description?: string;
+  /** Buttons at the top right of the header, such as "Add new member". */
+  actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <main className="w-full px-4 py-10 sm:px-6 lg:px-10">
-      <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.01em] text-fg">{title}</h1>
-      {description && <p className="mt-2 text-md text-fg-secondary">{description}</p>}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.01em] text-fg">{title}</h1>
+          {description && <p className="mt-2 text-md text-fg-secondary">{description}</p>}
+        </div>
+        {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      </div>
       <div className="mt-8">{children}</div>
     </main>
   );

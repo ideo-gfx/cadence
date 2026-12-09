@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient, getProfile, type Role } from "@/lib/supabase/server";
+import { teamToday } from "@/lib/workday";
 
 export type ActionState = { ok: boolean; message: string } | null;
 
@@ -34,13 +35,17 @@ function readDetails(form: FormData) {
   };
 }
 
-function readFields(form: FormData) {
+/** "none" (or empty) means no reporting manager. */
+const NO_MANAGER = "none";
+
+function readFields(form: FormData, canSetRole = true) {
   const role = String(form.get("role") ?? "employee") as Role;
   const managerId = String(form.get("manager_id") ?? "");
   return {
     full_name: String(form.get("full_name") ?? "").trim(),
-    role: ROLES.includes(role) ? role : "employee",
-    manager_id: managerId || null,
+    // HR adds people as employees; an admin can pick the role.
+    role: canSetRole && ROLES.includes(role) ? role : "employee",
+    manager_id: managerId && managerId !== NO_MANAGER ? managerId : null,
   };
 }
 
@@ -76,11 +81,16 @@ const promotedNote = (name: string | null) => (name ? ` ${name} is now a manager
 /** Adds a person with a starting password the admin shares with them. */
 export async function addPerson(_prev: ActionState, form: FormData): Promise<ActionState> {
   try {
-    await requireAdminOrHr();
+    const me = await requireAdminOrHr();
     const email = String(form.get("email") ?? "").trim().toLowerCase();
-    const fields = readFields(form);
+    const fields = readFields(form, me.is_admin);
     if (!email.includes("@")) return { ok: false, message: "Enter a valid email." };
     if (!fields.full_name) return { ok: false, message: "Enter their name." };
+    if (!String(form.get("manager_id") ?? "")) {
+      return { ok: false, message: "Choose who they report to, or pick “No reporting manager”." };
+    }
+    const details = readDetails(form);
+    if (!details.joined_on) return { ok: false, message: "Enter their joining date." };
     const password = String(form.get("password") ?? "");
     if (password.length < MIN_PASSWORD) {
       return { ok: false, message: `The password needs at least ${MIN_PASSWORD} characters.` };
@@ -106,8 +116,7 @@ export async function addPerson(_prev: ActionState, form: FormData): Promise<Act
     if (updateError) return { ok: false, message: updateError.message };
     await requirePasswordChange(admin, data.user.id);
     // HR details come from migration 0011; skip them quietly before it runs.
-    const details = readDetails(form);
-    if (details.employee_code || details.designation || details.joined_on) {
+    {
       const { error: detailError } = await admin
         .from("profiles")
         .update({ employee_code: details.employee_code, designation: details.designation, joined_on: details.joined_on })
@@ -133,12 +142,20 @@ export async function updatePerson(_prev: ActionState, form: FormData): Promise<
     const id = String(form.get("id") ?? "");
     const fields = readFields(form);
     const isAdmin = form.get("is_admin") === "on";
-    const active = form.get("active") === "on";
+    // Status replaces the old Active tick: Active, Resigned (serving notice, needs a last
+    // working day) or Left (switched off, can't sign in).
+    const status = String(form.get("status") ?? "active");
+    const active = status !== "left";
+    const lwdAsked = readDetails(form).last_working_day;
+    if (status === "resigned" && !lwdAsked) {
+      return { ok: false, message: "Enter the last working day for someone who has resigned." };
+    }
+    const lastDay = status === "active" ? null : (lwdAsked ?? teamToday());
     // Only sent once migration 0010 has added the HR flag.
     const hr = form.get("hr_ready") ? { is_hr: form.get("is_hr") === "on" } : {};
 
-    if (id === me.id && (!isAdmin || !active)) {
-      return { ok: false, message: "You can't remove your own admin access or deactivate yourself." };
+    if (id === me.id && (!isAdmin || status !== "active")) {
+      return { ok: false, message: "You can't remove your own admin access or mark yourself as resigned or left." };
     }
     if (fields.manager_id === id) return { ok: false, message: "Someone can't report to themselves." };
     const newPassword = String(form.get("new_password") ?? "");
@@ -164,13 +181,45 @@ export async function updatePerson(_prev: ActionState, form: FormData): Promise<
     if (newPassword && id !== me.id) await requirePasswordChange(admin, id);
     const promoted = await promoteManager(admin, fields.manager_id);
 
+    // HR details share this Save (admin view). Only call HR's function when something
+    // changed, so unchanged saves don't fill the HR audit trail.
+    let hrNote = "";
+    if (form.get("details_ready")) {
+      const d = { ...readDetails(form), last_working_day: lastDay };
+      const { data: before } = await supabase
+        .from("profiles")
+        .select("employee_code, designation, joined_on, last_working_day")
+        .eq("id", id)
+        .maybeSingle();
+      const changed =
+        (before?.employee_code ?? "") !== d.employee_code ||
+        (before?.designation ?? "") !== d.designation ||
+        (before?.joined_on ?? null) !== d.joined_on ||
+        (before?.last_working_day ?? null) !== d.last_working_day;
+      if (changed) {
+        const { data: cancelled, error: hrError } = await supabase.rpc("hr_update_person", {
+          p_id: id,
+          p_code: d.employee_code,
+          p_designation: d.designation,
+          p_joined: d.joined_on,
+          p_last_day: d.last_working_day,
+        });
+        if (hrError) return { ok: false, message: `Saved, but the HR details were not: ${hrError.message}` };
+        if (d.last_working_day && Number(cancelled ?? 0) > 0) {
+          hrNote = ` ${Number(cancelled)} leave request(s) after their last working day were cancelled.`;
+        }
+        revalidatePath("/attendance");
+        revalidatePath("/leave");
+      }
+    }
+
     revalidatePath("/people");
     const saved = newPassword
       ? id === me.id
         ? "Saved, with your new password."
         : "Saved. They'll choose their own password the next time they sign in."
       : "Saved.";
-    return { ok: true, message: saved + promotedNote(promoted) };
+    return { ok: true, message: saved + promotedNote(promoted) + hrNote };
   } catch (e) {
     return { ok: false, message: (e as Error).message };
   }
@@ -182,6 +231,13 @@ export async function updateHrDetails(_prev: ActionState, form: FormData): Promi
     await requireAdminOrHr();
     const id = String(form.get("id") ?? "");
     const d = readDetails(form);
+    // HR can mark someone as resigned (with a last working day); Cadence switches them
+    // off the night after it. Marking someone as left right away is for admins.
+    const status = String(form.get("status") ?? "active");
+    if (status === "resigned" && !d.last_working_day) {
+      return { ok: false, message: "Enter the last working day for someone who has resigned." };
+    }
+    if (status === "active") d.last_working_day = null;
     const supabase = await createClient();
     const { data, error } = await supabase.rpc("hr_update_person", {
       p_id: id,

@@ -38,3 +38,31 @@ export function isMissingSetup(error: { code?: string; message?: string } | null
 
 export const SETUP_MESSAGE =
   "Leave isn't switched on yet. An admin needs to run supabase/migrations/0008_leave.sql once in the Supabase SQL Editor.";
+
+/** The leave year starts in April (migration 0011). Must match public.leave_year_start_month(). */
+export const LEAVE_YEAR_START_MONTH = 4;
+
+/** The leave year a date falls in, named by the calendar year it starts in. */
+export function leaveYearOf(date: string) {
+  const y = Number(date.slice(0, 4));
+  return Number(date.slice(5, 7)) >= LEAVE_YEAR_START_MONTH ? y : y - 1;
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+export const leaveYearStarts = (y: number) => `${y}-${pad(LEAVE_YEAR_START_MONTH)}-01`;
+
+/** "Apr 2026 to Mar 2027". */
+export function leaveYearLabel(y: number) {
+  const fmt = (date: string) =>
+    new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+  const end = new Date(Date.UTC(y + 1, LEAVE_YEAR_START_MONTH - 1, 1) - 86400000).toISOString().slice(0, 10);
+  return `${fmt(leaveYearStarts(y))} to ${fmt(end)}`;
+}
+
+export type AdjustmentKind = "opening" | "carry_forward" | "encashment" | "correction";
+export const adjustmentKindLabel: Record<AdjustmentKind, string> = {
+  opening: "Opening balance",
+  carry_forward: "Carried forward",
+  encashment: "Encashed",
+  correction: "Correction",
+};

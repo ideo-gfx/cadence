@@ -14,6 +14,26 @@ async function requireAdmin() {
   return me;
 }
 
+/** HR adds people and keeps their details; roles and reporting lines stay with admins. */
+async function requireAdminOrHr() {
+  const me = await getProfile();
+  if (!me?.is_admin && !me?.is_hr) throw new Error("Only HR or an admin can do this.");
+  return me;
+}
+
+const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+
+function readDetails(form: FormData) {
+  const joined = String(form.get("joined_on") ?? "").trim();
+  const last = String(form.get("last_working_day") ?? "").trim();
+  return {
+    employee_code: String(form.get("employee_code") ?? "").trim(),
+    designation: String(form.get("designation") ?? "").trim(),
+    joined_on: isDate(joined) ? joined : null,
+    last_working_day: isDate(last) ? last : null,
+  };
+}
+
 function readFields(form: FormData) {
   const role = String(form.get("role") ?? "employee") as Role;
   const managerId = String(form.get("manager_id") ?? "");
@@ -56,7 +76,7 @@ const promotedNote = (name: string | null) => (name ? ` ${name} is now a manager
 /** Adds a person with a starting password the admin shares with them. */
 export async function addPerson(_prev: ActionState, form: FormData): Promise<ActionState> {
   try {
-    await requireAdmin();
+    await requireAdminOrHr();
     const email = String(form.get("email") ?? "").trim().toLowerCase();
     const fields = readFields(form);
     if (!email.includes("@")) return { ok: false, message: "Enter a valid email." };
@@ -85,6 +105,15 @@ export async function addPerson(_prev: ActionState, form: FormData): Promise<Act
       .eq("id", data.user.id);
     if (updateError) return { ok: false, message: updateError.message };
     await requirePasswordChange(admin, data.user.id);
+    // HR details come from migration 0011; skip them quietly before it runs.
+    const details = readDetails(form);
+    if (details.employee_code || details.designation || details.joined_on) {
+      const { error: detailError } = await admin
+        .from("profiles")
+        .update({ employee_code: details.employee_code, designation: details.designation, joined_on: details.joined_on })
+        .eq("id", data.user.id);
+      if (detailError) console.error("Could not save HR details (run migration 0011):", detailError.message);
+    }
     const promoted = await promoteManager(admin, fields.manager_id);
 
     revalidatePath("/people");
@@ -97,7 +126,7 @@ export async function addPerson(_prev: ActionState, form: FormData): Promise<Act
   }
 }
 
-/** Updates name, role, manager, admin flag and active status. */
+/** Updates name, role, manager, admin and HR flags, and active status. */
 export async function updatePerson(_prev: ActionState, form: FormData): Promise<ActionState> {
   try {
     const me = await requireAdmin();
@@ -105,6 +134,8 @@ export async function updatePerson(_prev: ActionState, form: FormData): Promise<
     const fields = readFields(form);
     const isAdmin = form.get("is_admin") === "on";
     const active = form.get("active") === "on";
+    // Only sent once migration 0010 has added the HR flag.
+    const hr = form.get("hr_ready") ? { is_hr: form.get("is_hr") === "on" } : {};
 
     if (id === me.id && (!isAdmin || !active)) {
       return { ok: false, message: "You can't remove your own admin access or deactivate yourself." };
@@ -119,7 +150,7 @@ export async function updatePerson(_prev: ActionState, form: FormData): Promise<
     const supabase = await createClient();
     const { error } = await supabase
       .from("profiles")
-      .update({ ...fields, is_admin: isAdmin, active })
+      .update({ ...fields, ...hr, is_admin: isAdmin, active })
       .eq("id", id);
     if (error) return { ok: false, message: error.message };
 
@@ -140,6 +171,39 @@ export async function updatePerson(_prev: ActionState, form: FormData): Promise<
         : "Saved. They'll choose their own password the next time they sign in."
       : "Saved.";
     return { ok: true, message: saved + promotedNote(promoted) };
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
+}
+
+/** HR details: employee ID, designation, joining date and last working day. */
+export async function updateHrDetails(_prev: ActionState, form: FormData): Promise<ActionState> {
+  try {
+    await requireAdminOrHr();
+    const id = String(form.get("id") ?? "");
+    const d = readDetails(form);
+    const supabase = await createClient();
+    const { data, error } = await supabase.rpc("hr_update_person", {
+      p_id: id,
+      p_code: d.employee_code,
+      p_designation: d.designation,
+      p_joined: d.joined_on,
+      p_last_day: d.last_working_day,
+    });
+    if (error) {
+      const missing = /hr_update_person|schema cache|does not exist/i.test(error.message);
+      return { ok: false, message: missing ? "Run supabase/migrations/0011_hr_lifecycle.sql first." : error.message };
+    }
+    revalidatePath("/people");
+    revalidatePath("/attendance");
+    revalidatePath("/leave");
+    const cancelled = Number(data ?? 0);
+    return {
+      ok: true,
+      message: d.last_working_day
+        ? `Saved. They can sign in until the end of their last working day.${cancelled ? ` ${cancelled} leave request(s) after it were cancelled.` : ""}`
+        : "Saved.",
+    };
   } catch (e) {
     return { ok: false, message: (e as Error).message };
   }

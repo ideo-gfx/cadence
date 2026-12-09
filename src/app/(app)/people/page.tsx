@@ -74,7 +74,7 @@ export default async function PeoplePage() {
           ? "Everyone in Cadence: their status, details and reporting manager."
           : "Everyone in Cadence. You keep their employee details; roles and reporting managers are set by an admin."
       }
-      actions={<AddMember managers={managers} isAdmin={isAdmin} detailsReady={detailsReady} today={today} />}
+      actions={!isAdmin ? undefined : <AddMember managers={managers} isAdmin={isAdmin} detailsReady={detailsReady} today={today} />}
     >
       <PeopleList
         people={people}

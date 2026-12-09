@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { createClient, getProfile, homeFor, type Profile } from "@/lib/supabase/server";
 import { statusOf } from "@/lib/people";
+import { canEditPerson } from "@/lib/people";
 import { teamToday } from "@/lib/workday";
 import { AddMember, PeopleList, type ManagerOption, type PersonView } from "./people-list";
 
@@ -21,6 +22,8 @@ export default async function PeoplePage() {
   // The HR flag comes from migration 0010, HR details from 0011. Until they run, don't offer them.
   const hrReady = rows.some((p) => "is_hr" in p);
   const detailsReady = rows.some((p) => "joined_on" in p);
+  // The Intern role and the role ranking come from migration 0015.
+  const ranksReady = rows.some((p) => "is_intern" in p);
 
   const people: PersonView[] = rows
     .map((p) => ({
@@ -31,6 +34,9 @@ export default async function PeoplePage() {
       manager_id: p.manager_id,
       is_admin: p.is_admin,
       is_hr: Boolean(p.is_hr),
+      is_intern: Boolean(p.is_intern),
+      // Before migration 0015 the database doesn't rank people; admins edit all, HR edits all but admins.
+      canEdit: ranksReady ? canEditPerson(profile, p) : profile.is_admin || !p.is_admin,
       active: p.active,
       must_change_password: p.must_change_password,
       employee_code: p.employee_code ?? "",
@@ -74,7 +80,7 @@ export default async function PeoplePage() {
           ? "Everyone in Cadence: their status, details and reporting manager."
           : "Everyone in Cadence. You keep their employee details; roles and reporting managers are set by an admin."
       }
-      actions={!isAdmin ? undefined : <AddMember managers={managers} isAdmin={isAdmin} detailsReady={detailsReady} today={today} />}
+      actions={!isAdmin ? undefined : <AddMember managers={managers} isAdmin={isAdmin} detailsReady={detailsReady} ranksReady={ranksReady} today={today} />}
     >
       <PeopleList
         people={people}
@@ -82,6 +88,7 @@ export default async function PeoplePage() {
         isAdmin={isAdmin}
         hrReady={hrReady}
         detailsReady={detailsReady}
+        ranksReady={ranksReady}
         myId={profile.id}
         today={today}
         warnings={warnings}

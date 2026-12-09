@@ -14,6 +14,9 @@ export type PersonView = {
   manager_id: string | null;
   is_admin: boolean;
   is_hr: boolean;
+  is_intern: boolean;
+  /** You may edit this person: admins anyone, others only people below their own role. */
+  canEdit: boolean;
   active: boolean;
   must_change_password: boolean;
   employee_code: string;
@@ -65,16 +68,17 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
-function RoleSelect({ value, hr, disabled }: { value?: AccessRole; hr: boolean; disabled?: boolean }) {
+function RoleSelect({ value, hr, ranks, disabled }: { value?: AccessRole; hr: boolean; ranks: boolean; disabled?: boolean }) {
   return (
     <>
       <Select name="access" defaultValue={value ?? "employee"} aria-label="Role" disabled={disabled}>
-        {ACCESS_ROLES.filter((r) => r !== "hr" || hr || value === "hr").map((r) => (
+        {ACCESS_ROLES.filter((r) => (r !== "hr" || hr || value === "hr") && (r !== "intern" || ranks || value === "intern")).map((r) => (
           <option key={r} value={r}>
             {accessLabel[r]}
           </option>
         ))}
       </Select>
+      {ranks && <input type="hidden" name="ranks_ready" value="1" />}
       {/* Disabled selects aren't submitted, so keep your own role. */}
       {disabled && value && <input type="hidden" name="access" value={value} />}
     </>
@@ -153,11 +157,13 @@ export function AddMember({
   managers,
   isAdmin,
   detailsReady,
+  ranksReady,
   today,
 }: {
   managers: ManagerOption[];
   isAdmin: boolean;
   detailsReady: boolean;
+  ranksReady: boolean;
   today: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -173,6 +179,7 @@ export function AddMember({
             managers={managers}
             isAdmin={isAdmin}
             detailsReady={detailsReady}
+              ranksReady={ranksReady}
             today={today}
             onAnother={() => setRound((r) => r + 1)}
             onDone={() => setOpen(false)}
@@ -187,6 +194,7 @@ function AddMemberForm({
   managers,
   isAdmin,
   detailsReady,
+  ranksReady,
   today,
   onAnother,
   onDone,
@@ -194,6 +202,7 @@ function AddMemberForm({
   managers: ManagerOption[];
   isAdmin: boolean;
   detailsReady: boolean;
+  ranksReady: boolean;
   today: string;
   onAnother: () => void;
   onDone: () => void;
@@ -237,7 +246,7 @@ function AddMemberForm({
         {isAdmin && (
           <Field label="Role">
             {detailsReady && <input type="hidden" name="hr_ready" value="1" />}
-            <RoleSelect hr={detailsReady} />
+            <RoleSelect hr={detailsReady} ranks={ranksReady} />
           </Field>
         )}
         <Field label="Reporting manager" className="sm:col-span-2">
@@ -270,6 +279,7 @@ export function PeopleList({
   isAdmin,
   hrReady,
   detailsReady,
+  ranksReady,
   myId,
   today,
   warnings,
@@ -279,6 +289,7 @@ export function PeopleList({
   isAdmin: boolean;
   hrReady: boolean;
   detailsReady: boolean;
+  ranksReady: boolean;
   myId: string;
   today: string;
   /** Per person: leaving, but still manages people or backs someone up. */
@@ -320,7 +331,7 @@ export function PeopleList({
                     )}
                     <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
                       {p.email}
-                      <Badge tone={p.is_admin ? "primary" : p.is_hr ? "secondary" : "neutral"}>{accessLabel[accessOf(p)]}</Badge>
+                      <Badge tone={p.is_admin || p.role === "executive" ? "primary" : p.is_hr || p.role === "manager" ? "secondary" : "neutral"}>{accessLabel[accessOf(p)]}</Badge>
                     </span>
                   </td>
                   <td className="p-3">
@@ -338,9 +349,15 @@ export function PeopleList({
                   <td className="p-3 text-fg-secondary">{p.designation || "–"}</td>
                   <td className="p-3 text-fg-secondary">{nameOf(p.manager_id) ?? "–"}</td>
                   <td className="p-3 pr-5 text-right">
-                    <Button variant="secondary" size="sm" onClick={() => setEditing(p.id)}>
-                      Edit
-                    </Button>
+                    {p.canEdit ? (
+                      <Button variant="secondary" size="sm" onClick={() => setEditing(p.id)}>
+                        Edit
+                      </Button>
+                    ) : (
+                      <span className="text-xs text-muted" title="Only an admin, or someone above their role, can edit this person.">
+                        Locked
+                      </span>
+                    )}
                   </td>
                 </tr>
               );
@@ -358,6 +375,7 @@ export function PeopleList({
               managers={managers.filter((m) => m.id !== person.id)}
               hrReady={hrReady}
               detailsReady={detailsReady}
+              ranksReady={ranksReady}
               today={today}
               warning={warnings[person.id]}
               onClose={() => setEditing(null)}
@@ -422,6 +440,7 @@ function AdminEdit({
   managers,
   hrReady,
   detailsReady,
+  ranksReady,
   today,
   warning,
   onClose,
@@ -431,6 +450,7 @@ function AdminEdit({
   managers: ManagerOption[];
   hrReady: boolean;
   detailsReady: boolean;
+  ranksReady: boolean;
   today: string;
   warning?: string;
   onClose: () => void;
@@ -446,7 +466,7 @@ function AdminEdit({
         </Field>
         <Field label="Role">
           {hrReady && <input type="hidden" name="hr_ready" value="1" />}
-          <RoleSelect value={accessOf(person)} hr={hrReady} disabled={isSelf} />
+          <RoleSelect value={accessOf(person)} hr={hrReady} ranks={ranksReady} disabled={isSelf} />
         </Field>
         <Field label="Reporting manager" className="sm:col-span-2">
           <ManagerSelect managers={managers} value={person.manager_id} />

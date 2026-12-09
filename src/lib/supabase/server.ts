@@ -13,6 +13,8 @@ export type Profile = {
   is_admin: boolean;
   /** HR access: everyone's leave and hours, leave allowances and holidays (migration 0010). */
   is_hr: boolean;
+  /** Intern (migration 0015). Works as an employee, ranks below one. */
+  is_intern?: boolean;
   active: boolean;
   /** HR details (migration 0011). Missing before it runs. */
   employee_code?: string;
@@ -90,6 +92,7 @@ export const getAccount = cache(async (): Promise<Account> => {
     ...(data as Profile),
     can_manage_projects: Boolean(data.can_manage_projects),
     is_hr: Boolean(data.is_hr),
+    is_intern: Boolean(data.is_intern),
     must_change_password: Boolean(data.must_change_password),
     backup_for: (backups ?? []).map((b) => b.manager_id as string),
     leads_projects: (leadCount ?? 0) > 0,

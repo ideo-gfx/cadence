@@ -44,28 +44,44 @@ export function tenureFor(
 }
 
 // ---- Role types -------------------------------------------------------------
-// People pick one role: Employee, Manager, Leadership, Admin or HR. Underneath,
-// Cadence keeps the base role (employee / manager / executive) and the two access
-// flags (is_admin, is_hr) that the database rules use, so the role types map onto them.
+// The hierarchy, highest first: Admin, Leadership, HR, Manager, Employee, Intern.
+// Underneath, Cadence keeps the base role (employee / manager / executive) and the
+// flags (is_admin, is_hr, is_intern) that the database rules use, so each role type maps onto them.
 
-export type AccessRole = "employee" | "manager" | "executive" | "admin" | "hr";
+export type AccessRole = "admin" | "executive" | "hr" | "manager" | "employee" | "intern";
 export type BaseRole = "employee" | "manager" | "executive";
 
-export const ACCESS_ROLES: AccessRole[] = ["employee", "manager", "executive", "admin", "hr"];
+/** Highest first. This is also the order of the Role dropdown. */
+export const ACCESS_ROLES: AccessRole[] = ["admin", "executive", "hr", "manager", "employee", "intern"];
 
 export const accessLabel: Record<AccessRole, string> = {
-  employee: "Employee",
-  manager: "Manager",
-  executive: "Leadership",
   admin: "Admin",
+  executive: "Leadership",
   hr: "HR",
+  manager: "Manager",
+  employee: "Employee",
+  intern: "Intern",
 };
 
+type AccessFlags = { role: BaseRole; is_admin: boolean; is_hr?: boolean; is_intern?: boolean };
+
 /** The role type shown for someone. Admin and HR come before their base role. */
-export function accessOf(p: { role: BaseRole; is_admin: boolean; is_hr?: boolean }): AccessRole {
+export function accessOf(p: AccessFlags): AccessRole {
   if (p.is_admin) return "admin";
+  if (p.role === "executive") return "executive";
   if (p.is_hr) return "hr";
-  return p.role;
+  if (p.role === "manager") return "manager";
+  if (p.is_intern) return "intern";
+  return "employee";
+}
+
+/** Higher number = higher in the hierarchy. Matches profile_rank() in the database. */
+export const RANK: Record<AccessRole, number> = { admin: 5, executive: 4, hr: 3, manager: 2, employee: 1, intern: 0 };
+export const rankOf = (p: AccessFlags) => RANK[accessOf(p)];
+
+/** Admins edit anyone. Everyone else only edits people below their own role. */
+export function canEditPerson(actor: AccessFlags, target: AccessFlags) {
+  return actor.is_admin || rankOf(actor) > rankOf(target);
 }
 
 /**
@@ -74,16 +90,19 @@ export function accessOf(p: { role: BaseRole; is_admin: boolean; is_hr?: boolean
  */
 export function storeAccess(access: AccessRole, currentRole: BaseRole = "employee") {
   const working: BaseRole = currentRole === "executive" ? "employee" : currentRole;
+  const off = { is_admin: false, is_hr: false, is_intern: false };
   switch (access) {
     case "admin":
-      return { role: working, is_admin: true, is_hr: false };
+      return { ...off, role: working, is_admin: true };
     case "hr":
-      return { role: working, is_admin: false, is_hr: true };
+      return { ...off, role: working, is_hr: true };
     case "executive":
-      return { role: "executive" as BaseRole, is_admin: false, is_hr: false };
+      return { ...off, role: "executive" as BaseRole };
     case "manager":
-      return { role: "manager" as BaseRole, is_admin: false, is_hr: false };
+      return { ...off, role: "manager" as BaseRole };
+    case "intern":
+      return { ...off, role: "employee" as BaseRole, is_intern: true };
     default:
-      return { role: "employee" as BaseRole, is_admin: false, is_hr: false };
+      return { ...off, role: "employee" as BaseRole };
   }
 }

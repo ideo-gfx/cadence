@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient, getProfile } from "@/lib/supabase/server";
-import { ACCESS_ROLES, storeAccess, type AccessRole, type BaseRole } from "@/lib/people";
+import { createClient, getProfile, type Profile } from "@/lib/supabase/server";
+import { ACCESS_ROLES, canEditPerson, storeAccess, type AccessRole, type BaseRole } from "@/lib/people";
 import { teamToday } from "@/lib/workday";
 
 export type ActionState = { ok: boolean; message: string } | null;
@@ -115,7 +115,7 @@ export async function addPerson(_prev: ActionState, form: FormData): Promise<Act
     // The sign-up trigger created the profile; now set role and manager.
     const { error: updateError } = await admin
       .from("profiles")
-      .update({ ...fields, role: access.role, ...(form.get("hr_ready") ? { is_hr: access.is_hr } : {}), is_admin: access.is_admin })
+      .update({ ...fields, role: access.role, ...(form.get("hr_ready") ? { is_hr: access.is_hr } : {}), ...(form.get("ranks_ready") ? { is_intern: access.is_intern } : {}), is_admin: access.is_admin })
       .eq("id", data.user.id);
     if (updateError) return { ok: false, message: updateError.message };
     await requirePasswordChange(admin, data.user.id);
@@ -176,6 +176,7 @@ export async function updatePerson(_prev: ActionState, form: FormData): Promise<
         is_admin: stored.is_admin,
         // Only sent once migration 0010 has added the HR flag.
         ...(form.get("hr_ready") ? { is_hr: stored.is_hr } : {}),
+        ...(form.get("ranks_ready") ? { is_intern: stored.is_intern } : {}),
         active,
       })
       .eq("id", id);
@@ -238,9 +239,17 @@ export async function updatePerson(_prev: ActionState, form: FormData): Promise<
 /** HR details: employee ID, designation, joining date and last working day. */
 export async function updateHrDetails(_prev: ActionState, form: FormData): Promise<ActionState> {
   try {
-    await requireAdminOrHr();
+    const me = await requireAdminOrHr();
     const id = String(form.get("id") ?? "");
     const d = readDetails(form);
+    // The database checks this too; this gives a clear message first.
+    {
+      const sb = await createClient();
+      const { data: target } = await sb.from("profiles").select("*").eq("id", id).maybeSingle();
+      if (target && !canEditPerson(me, target as Profile)) {
+        return { ok: false, message: "You can only edit people below your own role. Ask an admin." };
+      }
+    }
     // HR can mark someone as resigned (with a last working day); Cadence switches them
     // off the night after it. Marking someone as left right away is for admins.
     const status = String(form.get("status") ?? "active");

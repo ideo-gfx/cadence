@@ -3,7 +3,6 @@
 import { useActionState, useState, useTransition } from "react";
 import { Badge, Button, Checkbox, Field, Input, Notice, Select } from "@/components/ui";
 import { LEAVE_TYPES, dateRange, formatDays, leaveStateLabel, leaveTypeLabel, type LeaveState, type LeaveType } from "@/lib/leave";
-import { formatDay } from "@/lib/workday";
 import {
   addHoliday,
   cancelLeave,

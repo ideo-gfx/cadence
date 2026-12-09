@@ -26,7 +26,7 @@ const MATRIX: { what: string; employee: string; manager: string; executive: stri
   { what: "Name a backup approver", employee: "No", manager: "Own team", executive: "No", admin: "Any manager", hr: "As their role" },
   { what: "Get the daily report", employee: "No", manager: "No", executive: "Yes", admin: "On screen", hr: "No" },
   { what: "Add people", employee: "No", manager: "No", executive: "No", admin: "Yes", hr: "No" },
-  { what: "Edit employee details, joining and leaving dates", employee: "No", manager: "No", executive: "No", admin: "Yes", hr: "Yes" },
+  { what: "Edit employee details, joining and leaving dates", employee: "No", manager: "No", executive: "No", admin: "Everyone", hr: "People below HR (Manager, Employee, Intern)" },
   { what: "Change roles and reporting lines", employee: "No", manager: "No", executive: "No", admin: "Yes", hr: "No" },
 ];
 
@@ -224,12 +224,13 @@ export default async function AccessPage() {
             <thead>
               <tr className="border-b border-line-subtle text-xs text-muted">
                 <th className="p-3 font-medium"> </th>
-                <th className="p-3 font-medium">Employee</th>
+                <th className="p-3 font-medium">Employee, Intern</th>
                 <th className="p-3 font-medium">Manager</th>
                 <th className="p-3 font-medium">Leadership</th>
                 <th className="p-3 font-medium">Admin</th>
                 <th className="p-3 font-medium">HR</th>
               </tr>
+              {/* Interns work as employees, with the same access. */}
             </thead>
             <tbody className="divide-y divide-line-subtle">
               {MATRIX.map((m) => (

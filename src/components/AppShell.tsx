@@ -1,7 +1,7 @@
 import { canEditProjects, canManageLeave, canSeeAttendance, homeFor, type Profile } from "@/lib/supabase/server";
+import { accessLabel, accessOf } from "@/lib/people";
 import { SideNav, type NavSection } from "./SideNav";
 
-const roleLabel = { employee: "Employee", manager: "Manager", executive: "Leadership" } as const;
 const homeLabel = { employee: "Today", manager: "Team", executive: "Reports" } as const;
 
 /** The side navigation. Rendered once by the (app) layout so it doesn't reload between screens. */
@@ -47,8 +47,7 @@ export function AppHeader({ profile, collapsed = false }: { profile: Profile; co
       account={{
         name: profile.full_name || profile.email,
         email: profile.email,
-        // The role, plus the access flags on top of it, e.g. "Manager · Admin · HR".
-        role: [roleLabel[profile.role], profile.is_admin && "Admin", profile.is_hr && "HR"].filter(Boolean).join(" · "),
+        role: accessLabel[accessOf(profile)],
       }}
     />
   );
@@ -58,18 +57,26 @@ export function AppHeader({ profile, collapsed = false }: { profile: Profile; co
 export function AppShell({
   title,
   description,
+  actions,
   children,
 }: {
   /** Kept so screens can pass it; the header reads the profile itself. */
   profile?: Profile;
   title: string;
   description?: string;
+  /** Buttons at the top right of the header, such as "Add new member". */
+  actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <main className="w-full px-4 py-10 sm:px-6 lg:px-10">
-      <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.01em] text-fg">{title}</h1>
-      {description && <p className="mt-2 text-md text-fg-secondary">{description}</p>}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.01em] text-fg">{title}</h1>
+          {description && <p className="mt-2 text-md text-fg-secondary">{description}</p>}
+        </div>
+        {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      </div>
       <div className="mt-8">{children}</div>
     </main>
   );

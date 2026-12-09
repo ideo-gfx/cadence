@@ -1,3 +1,5 @@
+import { formatDay } from "@/lib/workday";
+
 // Leave types and labels. Allowances live in the leave_policy table.
 
 export type LeaveType = "casual" | "sick" | "earned" | "unpaid";
@@ -66,3 +68,9 @@ export const adjustmentKindLabel: Record<AdjustmentKind, string> = {
   encashment: "Encashed",
   correction: "Correction",
 };
+
+/** "Mon, 14 Dec" or "Mon, 14 Dec to Wed, 16 Dec". A plain function, so server and client screens can both use it. */
+export function dateRange(r: { startsOn: string; endsOn: string; halfDay: boolean }) {
+  if (r.startsOn === r.endsOn) return `${formatDay(r.startsOn)}${r.halfDay ? " (half day)" : ""}`;
+  return `${formatDay(r.startsOn)} to ${formatDay(r.endsOn)}`;
+}

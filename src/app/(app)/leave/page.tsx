@@ -3,6 +3,7 @@ import { AppShell } from "@/components/AppShell";
 import { Card, EmptyState, Eyebrow, cx } from "@/components/ui";
 import {
   LEAVE_TYPES,
+  dateRange,
   adjustmentKindLabel,
   formatDays,
   isMissingSetup,
@@ -27,7 +28,6 @@ import {
   RemoveHolidayButton,
   RequestLeaveForm,
   ReviewLeaveRow,
-  dateRange,
   type LeaveRow,
 } from "./forms";
 
@@ -42,6 +42,8 @@ type RequestRow = {
   reason: string;
   state: LeaveState;
   review_note: string;
+  /** From migration 0012: when the manager approved and HR was asked. */
+  manager_approved_at?: string | null;
 };
 type Balance = {
   leave_type: LeaveType;
@@ -96,7 +98,7 @@ export default async function LeavePage() {
       // Row-level security returns my requests plus those I may see.
       supabase
         .from("leave_requests")
-        .select("id, user_id, leave_type, starts_on, ends_on, half_day, days, reason, state, review_note")
+        .select("id, user_id, leave_type, starts_on, ends_on, half_day, days, reason, state, review_note, manager_approved_at")
         .gte("ends_on", addDays(yearStart, -31))
         .order("starts_on", { ascending: false }),
       supabase.from("profiles").select("*"),
@@ -155,6 +157,7 @@ export default async function LeavePage() {
       days: Number(r.days),
       reason: r.reason,
       state: r.state,
+      withHr: r.state === "pending" && !!r.manager_approved_at,
       reviewNote: r.review_note,
       canCancel: r.user_id === profile.id && (r.state === "pending" || (r.state === "approved" && r.starts_on > today)),
     };
@@ -162,7 +165,7 @@ export default async function LeavePage() {
 
   const mine = requests.filter((r) => r.user_id === profile.id).map((r) => toRow(r, false));
   const waiting = requests
-    .filter((r) => r.state === "pending" && canApprove(r.user_id))
+    .filter((r) => r.state === "pending" && !r.manager_approved_at && canApprove(r.user_id))
     .sort((a, b) => a.starts_on.localeCompare(b.starts_on))
     .map((r) => toRow(r, true));
   const horizon = addDays(today, AHEAD_DAYS);
@@ -246,7 +249,7 @@ export default async function LeavePage() {
                 Weekends and company holidays aren&apos;t counted.{" "}
                 {profile.manager_id
                   ? `${nameOf(profile.manager_id)} approves it.`
-                  : "You report to nobody, so it's booked straight away."}{" "}
+                  : "You report to nobody, so HR approves it."}{" "}
                 Approved leave fills in your days automatically.
               </p>
               <RequestLeaveForm today={today} />
@@ -436,7 +439,7 @@ export default async function LeavePage() {
                   <li key={r.id} className="p-4">
                     <HrLeaveRow
                       row={toRow(r, true)}
-                      canDecide={hrReady && r.state === "pending"}
+                      canDecide={hrReady && r.state === "pending" && r.user_id !== profile.id}
                       canCancel={hrReady && (r.state === "pending" || r.state === "approved")}
                     />
                   </li>

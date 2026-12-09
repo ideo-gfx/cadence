@@ -2,8 +2,7 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { Badge, Button, Checkbox, Field, Input, Notice, Select } from "@/components/ui";
-import { LEAVE_TYPES, formatDays, leaveStateLabel, leaveTypeLabel, type LeaveState, type LeaveType } from "@/lib/leave";
-import { formatDay } from "@/lib/workday";
+import { LEAVE_TYPES, dateRange, formatDays, leaveStateLabel, leaveTypeLabel, type LeaveState, type LeaveType } from "@/lib/leave";
 import {
   addHoliday,
   cancelLeave,
@@ -35,6 +34,8 @@ export type LeaveRow = {
   days: number;
   reason: string;
   state: LeaveState;
+  /** Manager approved; HR's final approval is next. */
+  withHr?: boolean;
   reviewNote: string;
   canCancel?: boolean;
 };
@@ -45,11 +46,6 @@ const stateTone: Record<LeaveState, "neutral" | "primary" | "secondary" | "succe
   declined: "primary",
   cancelled: "neutral",
 };
-
-export function dateRange(r: Pick<LeaveRow, "startsOn" | "endsOn" | "halfDay">) {
-  if (r.startsOn === r.endsOn) return `${formatDay(r.startsOn)}${r.halfDay ? " (half day)" : ""}`;
-  return `${formatDay(r.startsOn)} to ${formatDay(r.endsOn)}`;
-}
 
 export function RequestLeaveForm({ today }: { today: string }) {
   const [state, action, pending] = useActionState(requestLeave, null);
@@ -97,7 +93,7 @@ function Summary({ row }: { row: LeaveRow }) {
       <span className="text-sm text-fg-secondary">{dateRange(row)}</span>
       <span className="text-sm text-muted">{formatDays(row.days)}</span>
       <Badge tone={stateTone[row.state]} className="sm:ml-auto">
-        {leaveStateLabel[row.state]}
+        {row.withHr ? "Waiting for HR" : leaveStateLabel[row.state]}
       </Badge>
     </div>
   );

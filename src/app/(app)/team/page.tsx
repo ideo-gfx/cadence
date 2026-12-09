@@ -25,6 +25,7 @@ type DayRow = {
   status: DayStatus;
   note: string;
   state: DayState;
+  manager_approved_at: string | null;
   review_note: string;
   review_tasks: { description: string; note: string }[] | null;
   tasks: {
@@ -40,7 +41,7 @@ type DayRow = {
 };
 
 const DAY_FIELDS =
-  "id, user_id, work_date, status, note, state, review_note, review_tasks, tasks(id, position, description, project_other, hours, status, blocker, projects(name))";
+  "id, user_id, work_date, status, note, state, manager_approved_at, review_note, review_tasks, tasks(id, position, description, project_other, hours, status, blocker, projects(name))";
 
 type Scope = "mine" | "team" | "all";
 const scopeLabel: Record<Scope, string> = { mine: "To review", team: "Whole team", all: "Everyone" };
@@ -104,11 +105,12 @@ export default async function TeamPage({
       .gte("work_date", oldest)
       .lte("work_date", today)
       .in("user_id", view === "day" ? ids : reviewable.map((p) => p.id)),
-    supabase.from("days").select("work_date, user_id").eq("state", "submitted").in("user_id", ids),
+    supabase.from("days").select("work_date, user_id").eq("state", "submitted").is("manager_approved_at", null).in("user_id", ids),
     supabase
       .from("days")
       .select("id")
       .eq("state", "submitted")
+      .is("manager_approved_at", null)
       .in("user_id", reviewable.map((p) => p.id)),
   ]);
   const queueCount = queueData?.length ?? 0;
@@ -118,6 +120,7 @@ export default async function TeamPage({
         .from("leave_requests")
         .select("id", { count: "exact", head: true })
         .eq("state", "pending")
+        .is("manager_approved_at", null)
         .in("user_id", reviewable.map((p) => p.id))
     : { count: 0 };
 
@@ -152,10 +155,11 @@ export default async function TeamPage({
     week: weekFor(p.id),
     subtitle: subtitleFor(p),
     dateLabel: withDate && d ? formatDay(d.work_date, { weekday: "short", day: "numeric", month: "short" }) : undefined,
-    canApprove: canApprove(p),
+    canApprove: canApprove(p) && !d?.manager_approved_at,
     day: d
       ? {
           id: d.id,
+          withHr: d.state === "submitted" && !!d.manager_approved_at,
           status: d.status,
           note: d.note,
           state: d.state,
@@ -185,6 +189,7 @@ export default async function TeamPage({
       .from("days")
       .select(DAY_FIELDS)
       .eq("state", "submitted")
+      .is("manager_approved_at", null)
       .in("user_id", reviewable.map((p) => p.id))
       .order("work_date");
     const byId = new Map(reviewable.map((p) => [p.id, p]));

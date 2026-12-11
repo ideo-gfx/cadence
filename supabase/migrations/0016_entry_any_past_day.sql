@@ -1,18 +1,19 @@
--- Fill in a timesheet up to 30 days back (was 7), so people can catch up on
--- older days with a date picker. Everything else about entry is unchanged.
+-- Fill in a timesheet for any past day (was the last 7), so people can catch
+-- up on older days with a date picker. Future days stay blocked. Everything
+-- else about entry is unchanged.
 -- Safe to run more than once. Grants are unchanged (nothing new is created).
 
--- Creating a day: allow up to 30 days back.
+-- Creating a day: any date up to today.
 drop policy if exists "create own day in window" on public.days;
 create policy "create own day in window"
   on public.days for insert
   with check (
     user_id = auth.uid()
-    and work_date between public.team_today() - 30 and public.team_today()
+    and work_date <= public.team_today()
     and state in ('draft', 'submitted')
   );
 
--- save_day as in 0004, with the 30-day window.
+-- save_day as in 0004, without the 7-day limit.
 create or replace function public.save_day(
   p_date date,
   p_status public.day_status,
@@ -34,9 +35,6 @@ begin
   select * into v_day from public.days where user_id = auth.uid() and work_date = p_date;
   if v_day.id is not null and v_day.state not in ('draft', 'returned') then
     raise exception 'This day is already submitted. Ask your manager to send it back to change it.';
-  end if;
-  if (v_day.id is null or v_day.state = 'draft') and p_date < public.team_today() - 30 then
-    raise exception 'You can only log the last 30 days.';
   end if;
 
   if v_day.id is null then

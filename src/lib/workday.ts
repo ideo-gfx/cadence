@@ -5,8 +5,6 @@
 export const WORKDAY_HOURS = Number(process.env.NEXT_PUBLIC_WORKDAY_HOURS ?? 8) || 8;
 /** Days in the quick strip on Today and Team. */
 export const BACKFILL_DAYS = 7;
-/** How many days back people can fill in with the date picker. Must match public.save_day (migration 0016). */
-export const ENTRY_WINDOW_DAYS = 30;
 export const TEAM_TIME_ZONE = "Asia/Kolkata";
 
 export type DayStatus = "working" | "wfh" | "half_day_leave" | "full_day_leave" | "holiday";

@@ -5,7 +5,6 @@ import { DayStrip } from "@/components/DayStrip";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import {
   BACKFILL_DAYS,
-  ENTRY_WINDOW_DAYS,
   addDays,
   dayStateLabel,
   formatDay,
@@ -43,7 +42,7 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
   if (profile.role === "executive") redirect("/reports");
 
   const today = teamToday();
-  const oldest = addDays(today, -ENTRY_WINDOW_DAYS);
+  const oldest = addDays(today, -BACKFILL_DAYS);
   const { date: asked } = await searchParams;
   const date = isIsoDate(asked) && asked <= today ? asked : today;
 
@@ -76,9 +75,8 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
     .map(({ id, name }) => ({ id, name }));
   const manager = managerData as { full_name: string; email: string } | null;
 
-  // A date outside the window can still be opened if it was sent back.
-  const inWindow = date >= oldest;
-  const editable = day ? day.state === "draft" || day.state === "returned" : inWindow;
+  // Any past day can be filled in; a submitted or approved one is locked.
+  const editable = day ? day.state === "draft" || day.state === "returned" : true;
 
   const saved: SavedDay | null = day && {
     status: day.status,
@@ -122,7 +120,7 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
         })}
       />
 
-      <DatePicker key={date} current={date} min={oldest} max={today} />
+      <DatePicker key={date} current={date} max={today} />
 
       <DayForm
         key={`${date}-${day?.state ?? "new"}`}

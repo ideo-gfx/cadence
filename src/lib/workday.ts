@@ -3,7 +3,7 @@
 
 /** Team hours are 10 AM to 7 PM with an hour for lunch. */
 export const WORKDAY_HOURS = Number(process.env.NEXT_PUBLIC_WORKDAY_HOURS ?? 8) || 8;
-/** How many days back people can fill in. Must match public.save_day. */
+/** Days in the quick strip on Today and Team. */
 export const BACKFILL_DAYS = 7;
 export const TEAM_TIME_ZONE = "Asia/Kolkata";
 

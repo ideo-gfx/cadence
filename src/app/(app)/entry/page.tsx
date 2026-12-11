@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import { DatePicker } from "@/components/DatePicker";
 import { DayStrip } from "@/components/DayStrip";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import {
@@ -74,9 +75,8 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
     .map(({ id, name }) => ({ id, name }));
   const manager = managerData as { full_name: string; email: string } | null;
 
-  // A date outside the window can still be opened if it was sent back.
-  const inWindow = date >= oldest;
-  const editable = day ? day.state === "draft" || day.state === "returned" : inWindow;
+  // Any past day can be filled in; a submitted or approved one is locked.
+  const editable = day ? day.state === "draft" || day.state === "returned" : true;
 
   const saved: SavedDay | null = day && {
     status: day.status,
@@ -119,6 +119,8 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
           };
         })}
       />
+
+      <DatePicker key={date} current={date} max={today} />
 
       <DayForm
         key={`${date}-${day?.state ?? "new"}`}

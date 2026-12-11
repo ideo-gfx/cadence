@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Button, Checkbox, Input, Notice, Select, cx } from "@/components/ui";
 import { addProject, updateProject, type ActionState } from "./actions";
 
@@ -30,11 +30,16 @@ export function ProjectRow({
   leads: Lead[];
 }) {
   const [state, action, pending] = useActionState(updateProject, null);
+  // Controlled on purpose: React resets uncontrolled fields to their old default
+  // when a form action finishes, which wiped the lead picked just before Save.
+  const [name, setName] = useState(project.name);
+  const [lead, setLead] = useState(project.lead_id ?? "");
+  const [active, setActive] = useState(project.active);
   return (
     <form action={action} className={cx("flex flex-wrap items-center gap-3", !project.active && "opacity-60")}>
       <input type="hidden" name="id" value={project.id} />
-      <Input name="name" defaultValue={project.name} aria-label="Name" className="sm:max-w-sm" />
-      <Select name="lead_id" defaultValue={project.lead_id ?? ""} aria-label="Project lead" className="sm:max-w-56">
+      <Input name="name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Name" className="sm:max-w-sm" />
+      <Select name="lead_id" value={lead} onChange={(e) => setLead(e.target.value)} aria-label="Project lead" className="sm:max-w-56">
         <option value="">No lead</option>
         {leads.map((l) => (
           <option key={l.id} value={l.id}>
@@ -42,7 +47,7 @@ export function ProjectRow({
           </option>
         ))}
       </Select>
-      <Checkbox name="active" defaultChecked={project.active} label="In use" />
+      <Checkbox name="active" checked={active} onChange={(e) => setActive(e.target.checked)} label="In use" />
       <Button variant="secondary" size="sm" disabled={pending}>
         {pending ? "Saving…" : "Save"}
       </Button>

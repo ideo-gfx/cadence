@@ -38,8 +38,10 @@ export async function updateProject(_prev: ActionState, form: FormData): Promise
     const lead = String(form.get("lead_id") ?? "") || null;
     if (!name) return { ok: false, message: "Enter a name." };
     const supabase = await createClient();
-    const { error } = await supabase.from("projects").update({ name, active, lead_id: lead }).eq("id", id);
+    // Ask for the row back: row-level security turns a refused update into zero rows, not an error.
+    const { data, error } = await supabase.from("projects").update({ name, active, lead_id: lead }).eq("id", id).select("id");
     if (error) return { ok: false, message: friendly(error.message) };
+    if (!data?.length) return { ok: false, message: "Couldn't save. You may not have permission to edit this project." };
     revalidatePath("/projects");
     return { ok: true, message: "Saved." };
   } catch (e) {

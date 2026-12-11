@@ -1,9 +1,11 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import { DatePicker } from "@/components/DatePicker";
 import { DayStrip } from "@/components/DayStrip";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import {
   BACKFILL_DAYS,
+  ENTRY_WINDOW_DAYS,
   addDays,
   dayStateLabel,
   formatDay,
@@ -41,7 +43,7 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
   if (profile.role === "executive") redirect("/reports");
 
   const today = teamToday();
-  const oldest = addDays(today, -BACKFILL_DAYS);
+  const oldest = addDays(today, -ENTRY_WINDOW_DAYS);
   const { date: asked } = await searchParams;
   const date = isIsoDate(asked) && asked <= today ? asked : today;
 
@@ -119,6 +121,8 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
           };
         })}
       />
+
+      <DatePicker key={date} current={date} min={oldest} max={today} />
 
       <DayForm
         key={`${date}-${day?.state ?? "new"}`}

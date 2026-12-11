@@ -5,6 +5,7 @@ import { DayStrip } from "@/components/DayStrip";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import {
   BACKFILL_DAYS,
+  MIN_DATE,
   addDays,
   dayStateLabel,
   formatDay,
@@ -43,7 +44,7 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
   const today = teamToday();
   const oldest = addDays(today, -BACKFILL_DAYS);
   const { date: asked } = await searchParams;
-  const date = isIsoDate(asked) && asked <= today ? asked : today;
+  const date = isIsoDate(asked) && asked >= MIN_DATE && asked <= today ? asked : today;
 
   const supabase = await createClient();
   const [{ data: dayData }, { data: recentData }, { data: projectData }, { data: managerData }] = await Promise.all([

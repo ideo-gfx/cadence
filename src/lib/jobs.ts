@@ -167,8 +167,8 @@ export async function offboardLeavers(db: SupabaseClient, today: string): Promis
 }
 
 /**
- * Nightly: leave and days the manager approved but HR hasn't answered in 3 days is approved
- * automatically (migration 0012 does the work). Safe to run more than once.
+ * Nightly: leave the manager approved but HR hasn't answered in 3 days is approved
+ * automatically (migration 0012 does the work). Days need only the manager. Safe to run more than once.
  */
 export async function autoApproveLeave(db: SupabaseClient, today: string): Promise<JobResult> {
   const kind = "leave-auto-approve";
@@ -177,14 +177,11 @@ export async function autoApproveLeave(db: SupabaseClient, today: string): Promi
     if (/auto_approve_leave/.test(error.message)) return skip(kind, today, "Run migration 0012 first.");
     throw new Error(error.message);
   }
-  const { data: dayCount, error: dayError } = await db.rpc("auto_approve_days", { p_days: 3 });
-  if (dayError && !/auto_approve_days/.test(dayError.message)) throw new Error(dayError.message);
   const n = Number(data ?? 0);
-  const d = Number(dayCount ?? 0);
   return {
     kind,
     date: today,
-    status: n + d ? "done" : "skipped",
-    detail: n + d ? `Auto-approved ${n} leave request(s) and ${d} day(s).` : "Nothing to auto-approve.",
+    status: n ? "done" : "skipped",
+    detail: n ? `Auto-approved ${n} leave request(s).` : "Nothing to auto-approve.",
   };
 }

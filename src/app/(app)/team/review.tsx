@@ -39,7 +39,6 @@ export type PersonDay = {
   day: {
     id: string;
     /** You approved it; HR or an admin gives the final approval. */
-    withHr?: boolean;
     status: DayStatus;
     note: string;
     state: DayState;
@@ -180,7 +179,7 @@ function PersonCard({
       <div className={cx(GRID, "grid p-4")}>
         <Who row={row} />
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={stateTone[day.state]}>{day.withHr ? "Waiting for HR" : dayStateLabel[day.state]}</Badge>
+          <Badge tone={stateTone[day.state]}>{dayStateLabel[day.state]}</Badge>
           <span className="text-sm text-fg-secondary">{dayStatusLabel[day.status]}</span>
         </div>
         <Stat

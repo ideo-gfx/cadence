@@ -4,6 +4,7 @@ import { createClient, getProfile, homeFor, type Profile } from "@/lib/supabase/
 import { statusOf } from "@/lib/people";
 import { canEditPerson } from "@/lib/people";
 import { teamToday } from "@/lib/workday";
+import { ProfileRequests, type PendingChange } from "./profile-requests";
 import { AddMember, PeopleList, type ManagerOption, type PersonView } from "./people-list";
 
 export default async function PeoplePage() {
@@ -24,6 +25,30 @@ export default async function PeoplePage() {
   const detailsReady = rows.some((p) => "joined_on" in p);
   // The Intern role and the role ranking come from migration 0015.
   const ranksReady = rows.some((p) => "is_intern" in p);
+
+  // Profile changes people asked for (migration 0018); only admins review them.
+  let pendingChanges: PendingChange[] = [];
+  if (isAdmin) {
+    const { data: reqs } = await supabase
+      .from("profile_change_requests")
+      .select("id, user_id, full_name, employee_code, designation")
+      .eq("state", "pending")
+      .order("created_at");
+    pendingChanges = (reqs ?? []).flatMap((q) => {
+      const p = rows.find((x) => x.id === q.user_id);
+      if (!p) return [];
+      return [
+        {
+          id: q.id as string,
+          person: p.full_name || p.email,
+          current: { name: p.full_name, code: p.employee_code ?? "", designation: p.designation ?? "" },
+          full_name: q.full_name as string | null,
+          employee_code: q.employee_code as string | null,
+          designation: q.designation as string | null,
+        },
+      ];
+    });
+  }
 
   const people: PersonView[] = rows
     .map((p) => ({
@@ -82,6 +107,7 @@ export default async function PeoplePage() {
       }
       actions={!isAdmin ? undefined : <AddMember managers={managers} isAdmin={isAdmin} detailsReady={detailsReady} ranksReady={ranksReady} today={today} />}
     >
+      <ProfileRequests requests={pendingChanges} />
       <PeopleList
         people={people}
         managers={managers}

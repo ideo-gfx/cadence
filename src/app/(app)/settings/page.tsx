@@ -1,0 +1,123 @@
+import { redirect } from "next/navigation";
+import { AppShell } from "@/components/AppShell";
+import { Badge, Card } from "@/components/ui";
+import { accessLabel, accessOf } from "@/lib/people";
+import { createClient, getProfile } from "@/lib/supabase/server";
+import { CancelRequest, PasswordForm, ProfileForm } from "./forms";
+
+export type ChangeRequest = {
+  id: string;
+  full_name: string | null;
+  employee_code: string | null;
+  designation: string | null;
+  state: "pending" | "approved" | "declined" | "cancelled";
+  code_counts: boolean;
+  review_note: string;
+  created_at: string;
+};
+
+const tone = { pending: "secondary", approved: "success", declined: "neutral", cancelled: "neutral" } as const;
+const label = { pending: "Waiting for an admin", approved: "Approved", declined: "Declined", cancelled: "Cancelled" } as const;
+
+function summary(r: ChangeRequest) {
+  return [
+    r.full_name != null && `Name → ${r.full_name}`,
+    r.employee_code != null && `Employee ID → ${r.employee_code || "(blank)"}`,
+    r.designation != null && `Designation → ${r.designation || "(blank)"}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+export default async function SettingsPage() {
+  const me = await getProfile();
+  if (!me) redirect("/");
+  const supabase = await createClient();
+  // Before migration 0018 runs this returns an error; the profile section then explains.
+  const { data, error } = await supabase
+    .from("profile_change_requests")
+    .select("id, full_name, employee_code, designation, state, code_counts, review_note, created_at")
+    .eq("user_id", me.id)
+    .order("created_at", { ascending: false })
+    .limit(10);
+  const ready = !error;
+  const requests = (data ?? []) as ChangeRequest[];
+  const pending = requests.find((r) => r.state === "pending");
+  const used = requests.filter((r) => r.state === "approved" && r.code_counts).length;
+  const idChangesLeft = Math.max(0, 3 - used);
+
+  return (
+    <AppShell profile={me} title="Settings" description="Your account, password and profile details.">
+      <div className="max-w-2xl space-y-6">
+        <Card className="p-5">
+          <h2 className="text-md font-semibold text-fg">Account</h2>
+          <dl className="mt-3 grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
+            <dt className="text-muted">Email</dt>
+            <dd className="text-fg">{me.email}</dd>
+            <dt className="text-muted">Role</dt>
+            <dd>
+              <Badge tone="primary">{accessLabel[accessOf(me)]}</Badge>
+            </dd>
+          </dl>
+          <p className="mt-3 text-xs text-muted">Your email and role are set by an admin.</p>
+        </Card>
+
+        <Card className="p-5">
+          <h2 className="text-md font-semibold text-fg">Profile</h2>
+          <p className="mb-4 mt-1 text-sm text-fg-secondary">
+            {me.is_admin
+              ? "Changes apply straight away."
+              : "Changes to your name, employee ID or designation are applied once an admin approves them."}
+          </p>
+          {!ready ? (
+            <p className="text-sm text-fg-secondary">Profile changes will be available shortly.</p>
+          ) : (
+            <>
+              {pending && (
+                <div className="mb-4 rounded-lg border border-line-subtle bg-subtle p-3 text-sm">
+                  <p className="font-medium text-fg">Waiting for an admin</p>
+                  <p className="mt-1 text-fg-secondary">{summary(pending)}</p>
+                  <div className="mt-2">
+                    <CancelRequest id={pending.id} />
+                  </div>
+                </div>
+              )}
+              <ProfileForm
+                key={pending?.id ?? "none"}
+                name={me.full_name}
+                code={me.employee_code ?? ""}
+                designation={me.designation ?? ""}
+                isAdmin={me.is_admin}
+                idChangesLeft={idChangesLeft}
+                blocked={!!pending}
+              />
+              {requests.filter((r) => r.state !== "pending").length > 0 && (
+                <div className="mt-6">
+                  <h3 className="text-sm font-medium text-fg">Recent requests</h3>
+                  <ul className="mt-2 space-y-2">
+                    {requests
+                      .filter((r) => r.state !== "pending")
+                      .map((r) => (
+                        <li key={r.id} className="flex flex-wrap items-center gap-2 text-sm text-fg-secondary">
+                          <Badge tone={tone[r.state]}>{label[r.state]}</Badge>
+                          <span>{summary(r)}</span>
+                          {r.review_note && <span className="text-muted">“{r.review_note}”</span>}
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              )}
+            </>
+          )}
+        </Card>
+
+        <Card className="p-5">
+          <h2 className="text-md font-semibold text-fg">Change password</h2>
+          <div className="mt-4">
+            <PasswordForm />
+          </div>
+        </Card>
+      </div>
+    </AppShell>
+  );
+}

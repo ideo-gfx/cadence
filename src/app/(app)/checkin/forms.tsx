@@ -130,7 +130,7 @@ export function DecideButtons({ id }: { id: string }) {
   );
 }
 
-export function OfficeForm({ s }: { s: { office_name: string; office_lat: number | null; office_lng: number | null; radius_m: number; grace_min: number } }) {
+export function OfficeForm({ s }: { s: { office_name: string; office_lat: number | null; office_lng: number | null; radius_m: number; grace_min: number; shift_start: string; shift_end: string } }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(saveOffice, null);
   const [pos, setPos] = useState<{ lat: string; lng: string } | null>(null);
   const useHere = () =>
@@ -152,6 +152,12 @@ export function OfficeForm({ s }: { s: { office_name: string; office_lat: number
         </Field>
         <Field label="Late after (minutes past shift start)">
           <Input name="grace" type="number" min={0} max={120} defaultValue={s.grace_min} required />
+        </Field>
+        <Field label="Shift starts">
+          <Input name="shift_start" type="time" defaultValue={s.shift_start.slice(0, 5)} required />
+        </Field>
+        <Field label="Shift ends">
+          <Input name="shift_end" type="time" defaultValue={s.shift_end.slice(0, 5)} required />
         </Field>
       </div>
       <div className="flex flex-wrap items-center gap-3">

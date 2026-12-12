@@ -15,12 +15,12 @@ create table if not exists public.attendance_settings (
   office_lng   double precision,
   radius_m     int not null default 300 check (radius_m between 20 and 5000),
   shift_start  time not null default '10:00',
-  shift_end    time not null default '19:00',
+  shift_end    time not null default '18:00',
   grace_min    int not null default 15 check (grace_min between 0 and 120),
   updated_at   timestamptz not null default now()
 );
-insert into public.attendance_settings (id, office_name, office_lat, office_lng)
-values (1, 'Cadence office', 10.0057573, 76.3453658)
+insert into public.attendance_settings (id, office_name, office_lat, office_lng, shift_end)
+values (1, 'Cadence office', 10.0057573, 76.3453658, '18:00')
 on conflict (id) do nothing;
 alter table public.attendance_settings enable row level security;
 drop policy if exists "everyone reads attendance settings" on public.attendance_settings;

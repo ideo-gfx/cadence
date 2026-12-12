@@ -155,11 +155,10 @@ export default async function TeamPage({
     week: weekFor(p.id),
     subtitle: subtitleFor(p),
     dateLabel: withDate && d ? formatDay(d.work_date, { weekday: "short", day: "numeric", month: "short" }) : undefined,
-    canApprove: canApprove(p) && !d?.manager_approved_at,
+    canApprove: canApprove(p),
     day: d
       ? {
           id: d.id,
-          withHr: d.state === "submitted" && !!d.manager_approved_at,
           status: d.status,
           note: d.note,
           state: d.state,

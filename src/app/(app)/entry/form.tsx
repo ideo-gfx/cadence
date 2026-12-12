@@ -23,7 +23,6 @@ export type SavedDay = {
   note: string;
   state: DayState;
   /** The manager approved it; HR gives the final approval. */
-  withHr?: boolean;
   reviewNote: string;
   reviewTasks: { description: string; note: string }[];
   tasks: TaskInput[];
@@ -311,15 +310,13 @@ function ReadOnlyDay({
   return (
     <div className="space-y-6">
       <Card className="flex flex-wrap items-center gap-3 p-5">
-        <Badge tone={stateTone[saved.state]}>{saved.withHr ? "Waiting for HR" : dayStateLabel[saved.state]}</Badge>
+        <Badge tone={stateTone[saved.state]}>{dayStateLabel[saved.state]}</Badge>
         <span className="text-sm text-fg">{dayStatusLabel[saved.status]}</span>
         {!isDayOff(saved.status) && <span className="text-sm text-fg-secondary">{formatHours(total)} logged</span>}
         <span className="text-sm text-muted sm:ml-auto">
           {saved.state === "approved"
             ? `Approved${managerName ? ` by ${managerName}` : ""}`
-            : saved.withHr
-              ? "Approved by your manager. HR is next."
-              : `Waiting for ${managerName ?? "approval"}`}
+            : `Waiting for ${managerName ?? "approval"}`}
         </span>
       </Card>
       {saved.tasks.length > 0 && (

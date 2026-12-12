@@ -5,6 +5,8 @@
 export const WORKDAY_HOURS = Number(process.env.NEXT_PUBLIC_WORKDAY_HOURS ?? 8) || 8;
 /** Days in the quick strip on Today and Team. */
 export const BACKFILL_DAYS = 7;
+/** The earliest date the timesheet picker accepts, so a half-typed year isn't treated as a real day. */
+export const MIN_DATE = "2000-01-01";
 export const TEAM_TIME_ZONE = "Asia/Kolkata";
 
 export type DayStatus = "working" | "wfh" | "half_day_leave" | "full_day_leave" | "holiday";

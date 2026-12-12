@@ -3,7 +3,8 @@ import { AppShell } from "@/components/AppShell";
 import { Badge, Card } from "@/components/ui";
 import { accessLabel, accessOf } from "@/lib/people";
 import { createClient, getProfile } from "@/lib/supabase/server";
-import { CancelRequest, PasswordForm, ProfileForm } from "./forms";
+import { LOCKED_ALERTS, OPTIONAL_CATEGORIES } from "@/lib/notify";
+import { CancelRequest, NotificationToggle, PasswordForm, ProfileForm } from "./forms";
 
 export type ChangeRequest = {
   id: string;
@@ -40,6 +41,9 @@ export default async function SettingsPage() {
     .eq("user_id", me.id)
     .order("created_at", { ascending: false })
     .limit(10);
+  // Before migration 0022 runs this returns an error and every alert shows as on.
+  const { data: prefRows, error: prefError } = await supabase.from("notification_prefs").select("category, enabled").eq("user_id", me.id);
+  const off = new Set((prefRows ?? []).filter((r) => !r.enabled).map((r) => r.category as string));
   const ready = !error;
   const requests = (data ?? []) as ChangeRequest[];
   const pending = requests.find((r) => r.state === "pending");
@@ -109,6 +113,33 @@ export default async function SettingsPage() {
               )}
             </>
           )}
+        </Card>
+
+        <Card className="p-5">
+          <h2 className="text-md font-semibold text-fg">Notifications</h2>
+          <p className="mt-1 text-sm text-fg-secondary">Choose which alerts appear in your bell.</p>
+          {prefError ? (
+            <p className="mt-3 text-sm text-fg-secondary">Notification settings will be available shortly.</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-line-subtle">
+              {OPTIONAL_CATEGORIES.map((c) => (
+                <NotificationToggle key={c.key} category={c.key} label={c.label} hint={c.hint} enabled={!off.has(c.key)} />
+              ))}
+            </ul>
+          )}
+          <h3 className="mt-5 text-sm font-medium text-fg">Always on</h3>
+          <ul className="mt-1 divide-y divide-line-subtle">
+            {LOCKED_ALERTS.map((a) => (
+              <li key={a.label} className="flex items-center justify-between gap-4 py-3 opacity-80">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-fg">{a.label}</p>
+                  <p className="text-xs text-muted">{a.hint}</p>
+                </div>
+                <Badge tone="neutral">On</Badge>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-muted">Mention your manager to configure those options.</p>
         </Card>
 
         <Card className="p-5">

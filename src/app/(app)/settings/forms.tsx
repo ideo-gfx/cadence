@@ -2,7 +2,7 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { Button, Field, Input, Notice } from "@/components/ui";
-import { cancelProfileChange, changePassword, requestProfileChange, type ActionState } from "./actions";
+import { cancelProfileChange, changePassword, requestProfileChange, setNotificationPref, type ActionState } from "./actions";
 
 export function PasswordForm() {
   const [state, action, pending] = useActionState<ActionState, FormData>(changePassword, null);
@@ -88,5 +88,36 @@ export function CancelRequest({ id }: { id: string }) {
       </Button>
       {msg && <Notice tone="danger">{msg}</Notice>}
     </span>
+  );
+}
+
+export function NotificationToggle({ category, label, hint, enabled }: { category: string; label: string; hint: string; enabled: boolean }) {
+  const [on, setOn] = useState(enabled);
+  const [pending, start] = useTransition();
+  return (
+    <li className="flex items-center justify-between gap-4 py-3">
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-fg">{label}</p>
+        <p className="text-xs text-muted">{hint}</p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label={label}
+        disabled={pending}
+        onClick={() => {
+          const next = !on;
+          setOn(next);
+          start(async () => {
+            const r = await setNotificationPref(category, next);
+            if (!r?.ok) setOn(!next);
+          });
+        }}
+        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${on ? "bg-primary" : "bg-line-subtle"}`}
+      >
+        <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${on ? "left-[22px]" : "left-0.5"}`} />
+      </button>
+    </li>
   );
 }

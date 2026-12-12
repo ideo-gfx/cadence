@@ -64,3 +64,14 @@ export async function reviewProfileChange(id: string, approve: boolean, note: st
 
 const missing = (m: string) =>
   /profile_change|schema cache|does not exist/i.test(m) ? "Run supabase/migrations/0018_profile_change_requests.sql first." : m;
+
+export async function setNotificationPref(category: string, enabled: boolean): Promise<ActionState> {
+  const me = await getProfile();
+  if (!me) return { ok: false, message: "Your session ended. Sign in again." };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("notification_prefs")
+    .upsert({ user_id: me.id, category, enabled }, { onConflict: "user_id,category" });
+  if (error) return { ok: false, message: error.message };
+  return { ok: true, message: "Saved." };
+}

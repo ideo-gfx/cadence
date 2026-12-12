@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient, getProfile } from "@/lib/supabase/server";
+import { dayOwners, fmtDate, notify } from "@/lib/notify";
 
 export type ReviewResult = { ok: boolean; message: string };
 
@@ -18,8 +19,11 @@ export async function approveDays(ids: string[]): Promise<ReviewResult> {
   const me = await getProfile();
   if (!me) return { ok: false, message: "Your session ended. Sign in again." };
   const supabase = await createClient();
+  const owners = await dayOwners(ids);
   const { data, error } = await supabase.rpc("approve_days", { p_ids: ids });
   if (error) return { ok: false, message: error.message };
+  for (const d of owners)
+    await notify([d.user_id], { category: "timesheet", title: `Timesheet approved for ${fmtDate(d.work_date)}`, href: "/entry" }, me.id);
   revalidatePath("/team");
   const n = Number(data ?? 0);
   return { ok: true, message: n === 1 ? "Approved." : `Approved ${n} days.` };
@@ -37,6 +41,8 @@ export async function returnDay(
     p_task_notes: taskNotes.map((t) => ({ task_id: t.taskId, note: t.note.trim() })),
   });
   if (error) return { ok: false, message: error };
+  const [d] = await dayOwners([id]);
+  if (d) await notify([d.user_id], { category: "timesheet", title: `Timesheet sent back for ${fmtDate(d.work_date)}`, body: reason.trim(), href: "/entry" });
   revalidatePath("/team");
   return { ok: true, message: "Sent back." };
 }

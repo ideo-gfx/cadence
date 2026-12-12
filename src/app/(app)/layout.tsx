@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/AppShell";
 import { NAV_COOKIE } from "@/components/navCookie";
+import { Bell } from "@/components/notifications/Bell";
 import { getProfile } from "@/lib/supabase/server";
 
 // Signed-in screens share the side navigation. It stays on screen while you move
@@ -20,6 +21,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       className="group/frame min-h-screen bg-page transition-[padding] duration-200 lg:pl-60 lg:data-[nav=collapsed]:pl-16"
     >
       <AppHeader profile={profile} collapsed={collapsed} />
+      <div className="flex justify-end px-4 pt-4 sm:px-6 lg:px-10">
+        <Bell />
+      </div>
       {children}
     </div>
   );

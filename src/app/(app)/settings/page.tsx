@@ -4,7 +4,7 @@ import { Badge, Card } from "@/components/ui";
 import { accessLabel, accessOf } from "@/lib/people";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import { LOCKED_ALERTS, OPTIONAL_CATEGORIES } from "@/lib/notify";
-import { CancelRequest, NotificationToggle, PasswordForm, ProfileForm } from "./forms";
+import { CancelRequest, DesktopAlerts, NotificationToggle, PasswordForm, ProfileForm } from "./forms";
 
 export type ChangeRequest = {
   id: string;
@@ -127,6 +127,7 @@ export default async function SettingsPage() {
               ))}
             </ul>
           )}
+          <DesktopAlerts />
           <h3 className="mt-5 text-sm font-medium text-fg">Always on</h3>
           <ul className="mt-1 divide-y divide-line-subtle">
             {LOCKED_ALERTS.map((a) => (

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { desktopEnabled, showDesktopAlert } from "./desktop";
 import { listNotifications, markAllRead, markRead, type NotificationItem } from "./actions";
 
 function ago(iso: string) {
@@ -19,9 +20,15 @@ export function Bell() {
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  // Alerts already seen on this page; null until the first load, so old ones don't pop up.
+  const seen = useRef<Set<string> | null>(null);
 
   const load = useCallback(async () => {
     const r = await listNotifications();
+    if (seen.current && desktopEnabled()) {
+      for (const n of r.items) if (!n.read_at && !seen.current.has(n.id)) showDesktopAlert(n.title, n.body, n.href);
+    }
+    seen.current = new Set(r.items.map((n) => n.id));
     setItems(r.items);
     setUnread(r.unread);
   }, []);

@@ -73,7 +73,7 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   return (
-    <main className="w-full px-4 py-10 sm:px-6 lg:px-10">
+    <main className="w-full px-4 pb-10 pt-4 sm:px-6 lg:px-10">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.01em] text-fg">{title}</h1>

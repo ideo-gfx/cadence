@@ -1,5 +1,6 @@
 "use server";
 
+import { approversOf, fmtDate, hrUsers, leaveOf, nameOf, notify } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import { LEAVE_TYPES, SETUP_MESSAGE, isMissingSetup, type LeaveType } from "@/lib/leave";
@@ -36,6 +37,14 @@ export async function requestLeave(_prev: ActionState, form: FormData): Promise<
       p_reason: String(form.get("reason") ?? "").trim(),
     });
     if (error) return { ok: false, message: isMissingSetup(error) ? SETUP_MESSAGE : error.message };
+    {
+      const who = me.full_name || me.email;
+      const range = starts === ends ? fmtDate(starts) : `${fmtDate(starts)} to ${fmtDate(ends)}`;
+      if (data?.state !== "approved") {
+        const toHr = !!data?.manager_approved_at;
+        await notify(toHr ? await hrUsers() : await approversOf(me.id), { category: "leave", title: `${who} applied for leave`, body: range, href: toHr ? "/hr" : "/leave" }, me.id);
+      }
+    }
     return done(data?.state === "approved" ? "Leave booked." : data?.manager_approved_at ? "Sent to HR for approval." : "Sent to your manager for approval.");
   } catch (e) {
     return fail(e);
@@ -48,6 +57,16 @@ export async function reviewLeave(id: string, approve: boolean, note: string): P
     const supabase = await createClient();
     const { error } = await supabase.rpc("review_leave", { p_id: id, p_approve: approve, p_note: note.trim() });
     if (error) return { ok: false, message: isMissingSetup(error) ? SETUP_MESSAGE : error.message };
+    const l = await leaveOf(id);
+    if (l) {
+      const range = l.starts_on === l.ends_on ? fmtDate(l.starts_on) : `${fmtDate(l.starts_on)} to ${fmtDate(l.ends_on)}`;
+      if (approve) {
+        await notify([l.user_id], { category: "leave", title: "Your manager approved your leave", body: `${range}. Waiting for HR.`, href: "/leave" });
+        await notify(await hrUsers(), { category: "leave", title: `${await nameOf(l.user_id)}'s leave needs HR approval`, body: range, href: "/hr" });
+      } else {
+        await notify([l.user_id], { category: "leave", title: "Your leave was declined", body: `${range}. ${note.trim()}`, href: "/leave" });
+      }
+    }
     return done(approve ? "Approved. HR gives the final approval." : "Declined.");
   } catch (e) {
     return fail(e);
@@ -167,6 +186,11 @@ export async function hrDecideLeave(id: string, approve: boolean, note: string):
     const supabase = await createClient();
     const { error } = await supabase.rpc("hr_decide_leave", { p_id: id, p_approve: approve, p_note: note.trim() });
     if (error) return hrFail(error);
+    const l = await leaveOf(id);
+    if (l) {
+      const range = l.starts_on === l.ends_on ? fmtDate(l.starts_on) : `${fmtDate(l.starts_on)} to ${fmtDate(l.ends_on)}`;
+      await notify([l.user_id], { category: "leave", title: approve ? "Your leave is approved" : "Your leave was declined", body: `${range}. ${note.trim()}`, href: "/leave" });
+    }
     return done(approve ? "Approved." : "Declined.");
   } catch (e) {
     return fail(e);

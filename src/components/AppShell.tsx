@@ -38,6 +38,7 @@ export function AppHeader({ profile, collapsed = false }: { profile: Profile; co
     { label: "Review", items: review },
     { label: "HR", items: hr },
     { label: "Manage", items: manage },
+    { items: [{ href: "/settings", label: "Settings", icon: "settings" as const }] },
   ].filter((s) => s.items.length > 0);
 
   return (

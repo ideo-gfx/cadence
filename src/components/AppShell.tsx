@@ -10,7 +10,7 @@ export function AppHeader({ profile, collapsed = false }: { profile: Profile; co
   if (profile.role !== "executive") work.push({ href: "/entry", label: "Today", icon: "today" });
   if (profile.role !== "employee")
     work.push({ href: homeFor[profile.role], label: homeLabel[profile.role], icon: profile.role === "manager" ? "team" : "reports" });
-  if (profile.role !== "manager" && (profile.is_admin || profile.backup_for.length > 0))
+  if (profile.role !== "manager" && (profile.is_admin || profile.role === "executive" || profile.backup_for.length > 0))
     work.push({ href: "/team", label: "Team", icon: "team" });
   if (profile.role !== "executive" && profile.is_admin) work.push({ href: "/reports", label: "Reports", icon: "reports" });
   work.push({ href: "/leave", label: "Leave", icon: "leave" });

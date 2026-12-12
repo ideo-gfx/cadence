@@ -44,6 +44,7 @@ You need free accounts on Supabase, Vercel and Resend, and access to add DNS rec
 3. Supabase > Authentication > Emails > SMTP Settings: turn on custom SMTP with
    host `smtp.resend.com`, port `465`, username `resend`, password = the Resend API key,
    sender `cadence@yourcompany.com`, sender name `Cadence`.
+   For ideogfx.com the sender is `cadence@ideogfx.com`. Add the records Resend shows (SPF, DKIM and, if offered, a DMARC TXT) in Squarespace > Domains > ideogfx.com > DNS > Custom records, keeping any existing Google/Workspace MX records.
    Supabase's built-in sender only allows a few emails an hour, so sign-in links need this.
 
 ### 3. Vercel (hosting)
@@ -92,3 +93,10 @@ To turn email on:
 2. In Vercel > Settings > Environment Variables, add `RESEND_API_KEY`, `EMAIL_FROM` (for example `Cadence <cadence@ideogfx.com>`), `CRON_SECRET` (any long random string) and `EMAIL_ENABLED=true`, then redeploy.
 
 Without `EMAIL_ENABLED=true` the jobs still run and close each report, but skip sending.
+
+## Custom domain (cadence.ideogfx.com)
+
+1. Vercel > Cadence project > Settings > Domains: add `cadence.ideogfx.com` to Production (`main`). Add `beta.cadence.ideogfx.com` and assign it to the `preview` branch for BA.
+2. Squarespace > Domains > ideogfx.com > DNS > Custom records: add a CNAME for host `cadence` (and `beta.cadence`) with the target Vercel shows. Vercel issues SSL automatically.
+3. Vercel env vars: set `NEXT_PUBLIC_SITE_URL=https://cadence.ideogfx.com` for Production (and the beta address for Preview), then redeploy.
+4. Supabase > Authentication > URL Configuration: Site URL `https://cadence.ideogfx.com`; Redirect URLs keep the vercel.app ones and add `https://cadence.ideogfx.com/**` and `https://beta.cadence.ideogfx.com/**`.

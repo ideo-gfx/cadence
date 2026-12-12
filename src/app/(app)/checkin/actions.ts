@@ -75,6 +75,8 @@ export async function saveOffice(_prev: ActionState, form: FormData): Promise<Ac
       office_lng: lng,
       radius_m: Math.round(num("radius")),
       grace_min: Math.round(num("grace")),
+      shift_start: String(form.get("shift_start") || "10:00"),
+      shift_end: String(form.get("shift_end") || "18:00"),
       updated_at: new Date().toISOString(),
     })
     .eq("id", 1);

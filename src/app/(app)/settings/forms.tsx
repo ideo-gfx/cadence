@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
+import { DESKTOP_KEY, desktopSupported, showDesktopAlert } from "@/components/notifications/desktop";
 import { Button, Field, Input, Notice } from "@/components/ui";
 import { cancelProfileChange, changePassword, requestProfileChange, setNotificationPref, type ActionState } from "./actions";
 
@@ -119,5 +120,68 @@ export function NotificationToggle({ category, label, hint, enabled }: { categor
         <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${on ? "left-[22px]" : "left-0.5"}`} />
       </button>
     </li>
+  );
+}
+
+type Desktop = "unsupported" | "default" | "denied" | "on" | "off";
+
+/** Asks Chrome for permission to show Cadence alerts, and lets the person pause them on this browser. */
+export function DesktopAlerts() {
+  const [state, setState] = useState<Desktop | null>(null);
+  useEffect(() => {
+    const read = (): Desktop =>
+      !desktopSupported()
+        ? "unsupported"
+        : Notification.permission === "granted"
+          ? localStorage.getItem(DESKTOP_KEY) === "off"
+            ? "off"
+            : "on"
+          : Notification.permission;
+    setState(read());
+  }, []);
+  if (!state) return null;
+
+  async function enable() {
+    localStorage.removeItem(DESKTOP_KEY);
+    const result = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+    if (result === "granted") {
+      setState("on");
+      showDesktopAlert("Cadence alerts are on", "You'll see new alerts here while Cadence is open in Chrome.", null);
+    } else setState(result === "denied" ? "denied" : "default");
+  }
+
+  return (
+    <div className="mt-4 rounded-lg border border-line-subtle bg-subtle p-3">
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-fg">Browser alerts</p>
+          <p className="text-xs text-muted">
+            {state === "on" && "Alerts pop up on this computer while Cadence is open in your browser."}
+            {state === "off" && "Paused on this browser."}
+            {state === "default" && "Get a pop-up in Chrome when a new alert arrives."}
+            {state === "denied" && "Blocked for this site in Chrome."}
+            {state === "unsupported" && "This browser doesn't support site alerts."}
+          </p>
+        </div>
+        {(state === "default" || state === "off") && <Button size="sm" onClick={enable}>Turn on</Button>}
+        {state === "on" && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              localStorage.setItem(DESKTOP_KEY, "off");
+              setState("off");
+            }}
+          >
+            Pause
+          </Button>
+        )}
+      </div>
+      {state === "denied" && (
+        <p className="mt-2 text-xs text-fg-secondary">
+          To allow them, click the lock icon next to the address bar, open Site settings, set Notifications to Allow, then reload this page.
+        </p>
+      )}
+    </div>
   );
 }

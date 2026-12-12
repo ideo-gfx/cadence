@@ -5,6 +5,8 @@ const tones = {
   primary: "bg-primary-light text-brand-fg",
   secondary: "bg-secondary-light text-secondary",
   success: "bg-success/12 text-success",
+  warning: "bg-warning/15 text-warning",
+  danger: "bg-danger/12 text-danger",
 } as const;
 
 export function Badge({

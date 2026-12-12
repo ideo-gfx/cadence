@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient, getProfile } from "@/lib/supabase/server";
+import { approversOf, fmtDate, notify } from "@/lib/notify";
 import { isDayOff, isIsoDate, type DayStatus, type TaskStatus } from "@/lib/workday";
 
 export type TaskInput = {
@@ -77,6 +78,10 @@ export async function saveDay(input: DayInput): Promise<SaveResult> {
   });
   if (error) return { ok: false, message: error.message };
 
+  if (input.submit) {
+    const who = me.full_name || me.email;
+    await notify(await approversOf(me.id), { category: "timesheet", title: `${who} submitted a timesheet`, body: fmtDate(input.date), href: "/team" }, me.id);
+  }
   revalidatePath("/entry");
   return { ok: true, message: input.submit ? "Submitted to your manager." : "Draft saved." };
 }

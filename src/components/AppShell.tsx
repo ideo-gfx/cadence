@@ -14,6 +14,7 @@ export function AppHeader({ profile, collapsed = false }: { profile: Profile; co
     work.push({ href: "/team", label: "Team", icon: "team" });
   if (profile.role !== "executive" && profile.is_admin) work.push({ href: "/reports", label: "Reports", icon: "reports" });
   work.push({ href: "/leave", label: "Leave", icon: "leave" });
+  work.push({ href: "/payroll", label: "Payroll", icon: "payroll" });
 
   const review: NavSection["items"] = [];
   if (profile.role !== "employee" || profile.is_admin) review.push({ href: "/insights", label: "Insights", icon: "insights" });

@@ -18,6 +18,7 @@ export type NavIcon =
   | "people"
   | "attendance"
   | "hr"
+  | "payroll"
   | "settings";
 
 export type NavSection = { label?: string; items: { href: string; label: string; icon: NavIcon }[] };
@@ -324,6 +325,13 @@ const paths: Record<NavIcon | "menu" | "close" | "collapse" | "expand" | "signou
       <path d="M9 6V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6" />
       <circle cx="12" cy="11.5" r="2" />
       <path d="M8.5 17c.5-1.6 1.8-2.5 3.5-2.5s3 .9 3.5 2.5" />
+    </>
+  ),
+  payroll: (
+    <>
+      <rect x="3.5" y="6" width="17" height="12" rx="2" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M7 9.5v.01M17 14.5v.01" />
     </>
   ),
   review: (

@@ -1,12 +1,13 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { DayStrip } from "@/components/DayStrip";
+import { LeadershipBriefing, type BriefingData, type Cell } from "@/components/LeadershipBriefing";
 import { TaskList } from "@/components/TaskList";
 import { Badge, Card, Eyebrow, cx } from "@/components/ui";
 import { emailConfigured } from "@/lib/email";
-import { buildReport, type ReportTeam } from "@/lib/report";
+import { buildReport, type DailyReport, type ReportTeam } from "@/lib/report";
 import { createClient, getProfile, homeFor } from "@/lib/supabase/server";
-import { addDays, dayStatusLabel, formatDay, formatHours, isIsoDate, isWorkingDay, teamToday } from "@/lib/workday";
+import { addDays, dayStatusLabel, formatDay, formatHours, isDayOff, isIsoDate, isWorkingDay, teamToday } from "@/lib/workday";
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
   const profile = await getProfile();
@@ -18,8 +19,14 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const date = isIsoDate(asked) && asked <= today ? asked : today;
 
   const supabase = await createClient();
-  const report = await buildReport(supabase, date, { today });
-  const t = report.totals;
+  const [report, { data: holiday }] = await Promise.all([
+    buildReport(supabase, date, { today }),
+    supabase.from("holidays").select("name").eq("holiday_date", date).maybeSingle(),
+  ]);
+  const briefing = await buildBriefing(supabase, report, date, today, !isWorkingDay(date) || !!holiday, holiday ? (holiday.name as string) : "Weekend");
+  // No report goes out on weekends or company holidays, and nobody is expected to submit.
+  const offDay = !isWorkingDay(date) || !!holiday;
+  const offReason = holiday ? (holiday.name as string) : "Weekend";
 
   // The last ten working days, newest first.
   const strip: string[] = [];
@@ -44,27 +51,29 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
       <Card className="p-5">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={report.closed ? "success" : "secondary"}>{report.closed ? "Sent at 9 PM" : "In progress"}</Badge>
+          <Badge tone={report.closed ? "success" : offDay ? "neutral" : "secondary"}>
+            {report.closed ? "Sent at 9 PM" : offDay ? offReason : "In progress"}
+          </Badge>
           {!report.closed && (
             <span className="text-xs text-muted">
-              {date === today ? "Closes at 9 PM. This shows what's approved so far." : "No report went out for this day."}
+              {offDay
+                ? "Not a working day, so no report goes out and nobody needs to submit. Anything approved now goes in the next report."
+                : date === today
+                  ? "Closes at 9 PM. This shows what's approved so far."
+                  : "No report went out for this day."}
             </span>
           )}
           {profile.is_admin && !emailConfigured() && (
             <span className="text-xs text-muted sm:ml-auto">Email is off until Resend is set up.</span>
           )}
         </div>
-        <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-5">
-          <Stat label="Approved" value={`${t.approved} of ${t.people}`} />
-          <Stat label="Hours logged" value={formatHours(t.hours)} />
-          <Stat label="On leave" value={String(t.onLeave)} />
-          <Stat label="Waiting" value={String(t.waiting)} />
-          <Stat label="Not submitted" value={String(t.notSubmitted)} tone={t.notSubmitted ? "warning" : undefined} />
-        </dl>
       </Card>
 
+      <LeadershipBriefing data={briefing} />
+
+      <h2 className="mt-10 text-sm font-semibold text-fg-secondary">Details by team</h2>
       {report.teams.map((team) => (
-        <TeamSection key={team.managerName} team={team} />
+        <TeamSection key={team.managerName} team={team} offDay={offDay} />
       ))}
 
       {report.late.length > 0 && (
@@ -90,17 +99,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: "warning" }) {
-  return (
-    <div>
-      <dt className="text-2xs text-muted">{label}</dt>
-      <dd className={cx("text-lg font-semibold", tone === "warning" ? "text-warning" : "text-fg")}>{value}</dd>
-    </div>
-  );
-}
-
-function TeamSection({ team }: { team: ReportTeam }) {
+function TeamSection({ team, offDay }: { team: ReportTeam; offDay: boolean }) {
   const working = team.approved.filter((p) => !team.onLeave.includes(p));
+  const notSubmitted = offDay ? [] : team.notSubmitted;
   return (
     <section className="mt-10">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -128,7 +129,7 @@ function TeamSection({ team }: { team: ReportTeam }) {
         </Card>
       )}
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      <Minis>
         {team.projectHours.length > 0 && (
           <Mini title="Hours by project">
             {team.projectHours.map((p) => (
@@ -157,30 +158,128 @@ function TeamSection({ team }: { team: ReportTeam }) {
             ))}
           </Mini>
         )}
-        {(team.waiting.length > 0 || team.notSubmitted.length > 0) && (
+        {(team.waiting.length > 0 || notSubmitted.length > 0) && (
           <Mini title="Not in the report yet">
             {team.waiting.map((p) => (
               <li key={p.id}>
                 {p.name} <span className="text-muted">(waiting for approval)</span>
               </li>
             ))}
-            {team.notSubmitted.map((p) => (
+            {notSubmitted.map((p) => (
               <li key={p.id}>
                 {p.name} <span className="text-muted">(not submitted)</span>
               </li>
             ))}
           </Mini>
         )}
-      </div>
+      </Minis>
     </section>
+  );
+}
+
+/** Two cards per row, and a lone last card fills the row so nothing sits half-empty. */
+function Minis({ children }: { children: React.ReactNode }) {
+  const cards = (Array.isArray(children) ? children : [children]).filter(Boolean);
+  if (cards.length === 0) return null;
+  return (
+    <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      {cards.map((c, i) => (
+        <div key={i} className={cx("min-w-0", i === cards.length - 1 && cards.length % 2 === 1 && "sm:col-span-2")}>
+          {c}
+        </div>
+      ))}
+    </div>
   );
 }
 
 function Mini({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <Card className="p-4">
+    <Card className="h-full p-4">
       <Eyebrow>{title}</Eyebrow>
       <ul className="mt-2 space-y-1 text-sm text-fg">{children}</ul>
     </Card>
   );
+}
+
+async function buildBriefing(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  report: DailyReport,
+  date: string,
+  today: string,
+  offDay: boolean,
+  offReason: string,
+): Promise<BriefingData> {
+  const t = report.totals;
+  // Monday to Friday of the week that holds this date.
+  const dow = new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
+  const monday = addDays(date, 1 - dow);
+  const weekDates = [0, 1, 2, 3, 4].map((i) => addDays(monday, i));
+
+  const people = report.teams.flatMap((tm) => tm.people.map((p) => ({ p, team: tm.managerName.replace(/'s team$/, "") })));
+  const nameById = new Map(people.map(({ p }) => [p.id, p.name]));
+
+  const [{ data: weekDays }, { data: weekHolidays }, { data: pending }] = await Promise.all([
+    supabase.from("days").select("user_id, work_date, state, status").gte("work_date", weekDates[0]).lte("work_date", weekDates[4]),
+    supabase.from("holidays").select("holiday_date").gte("holiday_date", weekDates[0]).lte("holiday_date", weekDates[4]),
+    supabase.from("leave_requests").select("user_id, starts_on, days").eq("state", "pending").order("starts_on").limit(5),
+  ]);
+  const dayAt = new Map((weekDays ?? []).map((d) => [`${d.user_id}|${d.work_date}`, d]));
+  const holidaySet = new Set((weekHolidays ?? []).map((h) => h.holiday_date as string));
+
+  const cellFor = (id: string, d: string): Cell => {
+    if (holidaySet.has(d)) return "off";
+    if (d > today) return "future";
+    const day = dayAt.get(`${id}|${d}`);
+    if (day?.state === "approved") return day.status && isDayOff(day.status) ? "leave" : "approved";
+    if (day?.state === "submitted") return "waiting";
+    return "missing";
+  };
+
+  const blockers = report.teams.flatMap((tm) => tm.blockers);
+  const projects = new Map<string, number>();
+  for (const tm of report.teams) for (const p of tm.projectHours) projects.set(p.project, (projects.get(p.project) ?? 0) + p.hours);
+  const projectList = [...projects.entries()].map(([project, hours]) => ({ project, hours })).sort((a, b) => b.hours - a.hours).slice(0, 6);
+
+  const leaveNames = report.teams.flatMap((tm) => tm.onLeave.map((p) => p.name));
+  const em = (x: React.ReactNode) => <span className="text-brand-fg">{x}</span>;
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+  const sentence = offDay ? (
+    <>
+      {offReason}: not a working day, so no report goes out. {t.approved > 0 && <>{em(formatHours(t.hours))} approved so far goes in the next report.</>}
+    </>
+  ) : (
+    <>
+      {em(`${t.approved} of ${t.people}`)} people are approved with {em(formatHours(t.hours))} logged across {plural(projectList.length, "project")}.{" "}
+      {blockers.length > 0 ? <span className="text-danger">{plural(blockers.length, "blocker")}</span> : "No blockers"}
+      {blockers.length > 0 ? " need a decision" : ""}
+      {t.onLeave > 0 ? <>, and {plural(t.onLeave, "person").replace("persons", "people")} on leave</> : ""}.
+    </>
+  );
+
+  const decisions: BriefingData["decisions"] = [
+    ...blockers.slice(0, 4).map((b) => ({ title: b.description || "Blocked task", sub: `${b.person}${b.blocker ? `: ${b.blocker}` : ""}` })),
+    ...(pending ?? []).map((l) => ({
+      title: `Leave: ${nameById.get(l.user_id as string) ?? "Someone"}, ${Number(l.days)} day${Number(l.days) === 1 ? "" : "s"}`,
+      sub: `From ${formatDay(l.starts_on as string)}, waiting for approval`,
+    })),
+  ];
+
+  return {
+    sentence,
+    stats: [
+      { label: "Approved", value: `${t.approved} / ${t.people}`, sub: t.waiting ? `${t.waiting} waiting for a manager` : "Nobody waiting" },
+      { label: "Hours", value: formatHours(t.hours), sub: t.approved ? `avg ${formatHours(Math.round((t.hours / t.approved) * 10) / 10)} each` : "None yet" },
+      { label: "Blockers", value: String(blockers.length), sub: blockers.length ? "Needs you" : "All clear", tone: blockers.length ? "danger" : undefined },
+      { label: "On leave", value: String(t.onLeave), sub: leaveNames.length ? leaveNames.slice(0, 2).join(", ") : "Everyone in" },
+    ],
+    week: {
+      days: weekDates.map((d) => ({ date: d, label: formatDay(d, { weekday: "short" }) })),
+      rows: people
+        .map(({ p, team }) => ({ id: p.id, name: p.name, team, cells: weekDates.map((d) => cellFor(p.id, d)) }))
+        .sort((a, b) => a.team.localeCompare(b.team) || a.name.localeCompare(b.name)),
+    },
+    decisions,
+    projects: projectList,
+  };
 }

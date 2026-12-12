@@ -112,8 +112,11 @@ export const homeFor: Record<Role, string> = {
   executive: "/reports",
 };
 
-/** Can approve or send back someone's day: a manager, or a backup approver today. */
-export const canReviewDays = (p: Profile) => p.role === "manager" || p.backup_for.length > 0;
+/**
+ * Can approve or send back someone's day: a manager, leadership (for the people
+ * who report to them directly), or a backup approver today.
+ */
+export const canReviewDays = (p: Profile) => p.role === "manager" || p.role === "executive" || p.backup_for.length > 0;
 
 /** Can edit leave allowances and company holidays, and see everyone's leave. */
 export const canManageLeave = (p: Profile) => p.is_admin || p.is_hr;

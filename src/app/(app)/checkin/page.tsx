@@ -6,7 +6,7 @@ import {
   type AttendanceSettings, type Punch, type Regularisation,
 } from "@/lib/punches";
 import { createClient, getProfile } from "@/lib/supabase/server";
-import { addDays, formatDay, teamToday } from "@/lib/workday";
+import { addDays, dayOffReason, formatDay, teamToday } from "@/lib/workday";
 import { CancelRequest, CheckInButton, DecideButtons, OfficeForm, RegulariseForm } from "./forms";
 
 const stateTone = { pending: "warning", approved: "success", declined: "danger", cancelled: "neutral" } as const;
@@ -20,11 +20,13 @@ export default async function CheckInPage() {
   const today = teamToday();
   const from = addDays(today, -35);
 
-  const [settingsRes, punchRes, regRes] = await Promise.all([
+  const [settingsRes, punchRes, regRes, holRes] = await Promise.all([
     supabase.from("attendance_settings").select("*").eq("id", 1).maybeSingle(),
     supabase.from("attendance_punches").select("*").eq("user_id", me.id).gte("work_date", from).order("work_date", { ascending: false }),
     supabase.from("attendance_regularisations").select("*").eq("user_id", me.id).order("created_at", { ascending: false }).limit(10),
+    supabase.from("holidays").select("holiday_date, name").gte("holiday_date", from).lte("holiday_date", today),
   ]);
+  const holidays = new Map(((holRes.data ?? []) as { holiday_date: string; name: string }[]).map((h) => [h.holiday_date, h.name]));
 
   if (settingsRes.error) {
     return (
@@ -39,6 +41,15 @@ export default async function CheckInPage() {
   const punches = (punchRes.data ?? []) as Punch[];
   const regs = (regRes.data ?? []) as Regularisation[];
   const mine = punches.find((p) => p.work_date === today);
+  // Every punch, plus the week-off and holiday dates in between (no punch on those is normal).
+  const byDate = new Map(punches.map((p) => [p.work_date, p]));
+  const rows: { date: string; p?: Punch; off: boolean }[] = [];
+  for (let d = today; d >= from; d = addDays(d, -1)) {
+    const off = !!dayOffReason(d, holidays.get(d));
+    const p = byDate.get(d);
+    if (p || off) rows.push({ date: d, p, off });
+  }
+  const offToday = dayOffReason(today, holidays.get(today));
   const canSetOffice = me.is_admin || me.is_hr;
 
   // Requests waiting for me to decide. RLS already limits these to people I can see.
@@ -79,13 +90,16 @@ export default async function CheckInPage() {
                 {mine.check_out_at && <span>· out {fmtTime(mine.check_out_at)}</span>}
               </p>
             )}
+            {offToday && !mine?.check_in_at && (
+              <p className="mt-2"><Badge tone="secondary">{offToday}</Badge></p>
+            )}
             {!mine?.check_in_at && (
               <p className="mt-2 text-sm text-muted">
                 Your browser will ask to use your location. It&apos;s only used to mark Office or Work from home, and we keep the result, not your coordinates.
               </p>
             )}
           </div>
-          <CheckInButton checkedIn={!!mine?.check_in_at} checkedOut={!!mine?.check_out_at} />
+          <CheckInButton checkedIn={!!mine?.check_in_at} checkedOut={!!mine?.check_out_at} offReason={offToday} dateLabel={formatDay(today, { weekday: "long", day: "numeric", month: "long" })} />
         </div>
       </Card>
 
@@ -118,8 +132,14 @@ export default async function CheckInPage() {
               <tr><th className="p-3 font-medium">Date</th><th className="p-3 font-medium">In</th><th className="p-3 font-medium">Out</th><th className="p-3 font-medium">Hours</th><th className="p-3 font-medium">Where</th><th className="p-3 font-medium">Flags</th></tr>
             </thead>
             <tbody>
-              {punches.length === 0 && <tr><td colSpan={6} className="p-3 text-muted">No check-ins yet.</td></tr>}
-              {punches.map((p) => (
+              {rows.length === 0 && <tr><td colSpan={6} className="p-3 text-muted">No check-ins yet.</td></tr>}
+              {rows.map(({ date, p, off }) => !p ? (
+                <tr key={date} className="border-t border-line-subtle text-muted">
+                  <td className="p-3">{formatDay(date)}</td>
+                  <td className="p-3" colSpan={4}>—</td>
+                  <td className="p-3"><Badge>{holidays.has(date) ? `Holiday: ${holidays.get(date)}` : "Week off"}</Badge></td>
+                </tr>
+              ) : (
                 <tr key={p.id} className="border-t border-line-subtle">
                   <td className="p-3">{formatDay(p.work_date)}</td>
                   <td className="p-3">{fmtTime(p.check_in_at)}</td>
@@ -127,6 +147,7 @@ export default async function CheckInPage() {
                   <td className="p-3">{p.check_out_at ? hm(workedHours(p)) : "—"}</td>
                   <td className="p-3">{p.location_status === "ok" ? modeLabel[p.work_mode] : "Not shared"}</td>
                   <td className="space-x-1 p-3">
+                    {off && <Badge tone="secondary">Worked on a day off</Badge>}
                     {isLate(p, s) && <Badge tone="warning">Late</Badge>}
                     {!p.check_out_at && p.work_date < today && <Badge tone="danger">Missing check-out</Badge>}
                     {p.regularised && <Badge>Regularised</Badge>}

@@ -31,7 +31,7 @@ export async function sendEmail(email: Email): Promise<{ sent: boolean; error?: 
   return { sent: true };
 }
 
-export const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL ?? "https://cadenceforideo.vercel.app").replace(/\/$/, "");
+export const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL ?? "https://cadence.ideogfx.com").replace(/\/$/, "");
 
 /** Escapes text for use inside HTML. */
 export const esc = (s: string) =>

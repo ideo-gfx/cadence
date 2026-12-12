@@ -18,8 +18,14 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const date = isIsoDate(asked) && asked <= today ? asked : today;
 
   const supabase = await createClient();
-  const report = await buildReport(supabase, date, { today });
+  const [report, { data: holiday }] = await Promise.all([
+    buildReport(supabase, date, { today }),
+    supabase.from("holidays").select("name").eq("holiday_date", date).maybeSingle(),
+  ]);
   const t = report.totals;
+  // No report goes out on weekends or company holidays, and nobody is expected to submit.
+  const offDay = !isWorkingDay(date) || !!holiday;
+  const offReason = holiday ? (holiday.name as string) : "Weekend";
 
   // The last ten working days, newest first.
   const strip: string[] = [];
@@ -44,10 +50,16 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
       <Card className="p-5">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={report.closed ? "success" : "secondary"}>{report.closed ? "Sent at 9 PM" : "In progress"}</Badge>
+          <Badge tone={report.closed ? "success" : offDay ? "neutral" : "secondary"}>
+            {report.closed ? "Sent at 9 PM" : offDay ? offReason : "In progress"}
+          </Badge>
           {!report.closed && (
             <span className="text-xs text-muted">
-              {date === today ? "Closes at 9 PM. This shows what's approved so far." : "No report went out for this day."}
+              {offDay
+                ? "Not a working day, so no report goes out and nobody needs to submit. Anything approved now goes in the next report."
+                : date === today
+                  ? "Closes at 9 PM. This shows what's approved so far."
+                  : "No report went out for this day."}
             </span>
           )}
           {profile.is_admin && !emailConfigured() && (
@@ -59,12 +71,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <Stat label="Hours logged" value={formatHours(t.hours)} />
           <Stat label="On leave" value={String(t.onLeave)} />
           <Stat label="Waiting" value={String(t.waiting)} />
-          <Stat label="Not submitted" value={String(t.notSubmitted)} tone={t.notSubmitted ? "warning" : undefined} />
+          <Stat label="Not submitted" value={offDay ? "—" : String(t.notSubmitted)} tone={!offDay && t.notSubmitted ? "warning" : undefined} />
         </dl>
       </Card>
 
       {report.teams.map((team) => (
-        <TeamSection key={team.managerName} team={team} />
+        <TeamSection key={team.managerName} team={team} offDay={offDay} />
       ))}
 
       {report.late.length > 0 && (
@@ -99,8 +111,9 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "wa
   );
 }
 
-function TeamSection({ team }: { team: ReportTeam }) {
+function TeamSection({ team, offDay }: { team: ReportTeam; offDay: boolean }) {
   const working = team.approved.filter((p) => !team.onLeave.includes(p));
+  const notSubmitted = offDay ? [] : team.notSubmitted;
   return (
     <section className="mt-10">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -128,7 +141,7 @@ function TeamSection({ team }: { team: ReportTeam }) {
         </Card>
       )}
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      <Minis>
         {team.projectHours.length > 0 && (
           <Mini title="Hours by project">
             {team.projectHours.map((p) => (
@@ -157,28 +170,43 @@ function TeamSection({ team }: { team: ReportTeam }) {
             ))}
           </Mini>
         )}
-        {(team.waiting.length > 0 || team.notSubmitted.length > 0) && (
+        {(team.waiting.length > 0 || notSubmitted.length > 0) && (
           <Mini title="Not in the report yet">
             {team.waiting.map((p) => (
               <li key={p.id}>
                 {p.name} <span className="text-muted">(waiting for approval)</span>
               </li>
             ))}
-            {team.notSubmitted.map((p) => (
+            {notSubmitted.map((p) => (
               <li key={p.id}>
                 {p.name} <span className="text-muted">(not submitted)</span>
               </li>
             ))}
           </Mini>
         )}
-      </div>
+      </Minis>
     </section>
+  );
+}
+
+/** Two cards per row, and a lone last card fills the row so nothing sits half-empty. */
+function Minis({ children }: { children: React.ReactNode }) {
+  const cards = (Array.isArray(children) ? children : [children]).filter(Boolean);
+  if (cards.length === 0) return null;
+  return (
+    <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      {cards.map((c, i) => (
+        <div key={i} className={cx("min-w-0", i === cards.length - 1 && cards.length % 2 === 1 && "sm:col-span-2")}>
+          {c}
+        </div>
+      ))}
+    </div>
   );
 }
 
 function Mini({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <Card className="p-4">
+    <Card className="h-full p-4">
       <Eyebrow>{title}</Eyebrow>
       <ul className="mt-2 space-y-1 text-sm text-fg">{children}</ul>
     </Card>

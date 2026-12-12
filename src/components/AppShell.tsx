@@ -13,6 +13,7 @@ export function AppHeader({ profile, collapsed = false }: { profile: Profile; co
   if (profile.role !== "manager" && (profile.is_admin || profile.role === "executive" || profile.backup_for.length > 0))
     work.push({ href: "/team", label: "Team", icon: "team" });
   if (profile.role !== "executive" && profile.is_admin) work.push({ href: "/reports", label: "Reports", icon: "reports" });
+  work.push({ href: "/checkin", label: "Check-in", icon: "attendance" });
   work.push({ href: "/leave", label: "Leave", icon: "leave" });
   work.push({ href: "/payroll", label: "Payroll", icon: "payroll" });
 

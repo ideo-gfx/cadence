@@ -80,3 +80,13 @@ export function isWorkingDay(date: string) {
   const dow = new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
   return WORK_DAYS.includes(dow);
 }
+
+/**
+ * Why a date is not a normal working day: "Saturday is a week off" or the
+ * holiday's name. null on a regular working day.
+ */
+export function dayOffReason(date: string, holidayName?: string | null) {
+  if (holidayName) return `${formatDay(date, { weekday: "long" })} is a holiday (${holidayName})`;
+  if (!isWorkingDay(date)) return `${formatDay(date, { weekday: "long" })} is a week off`;
+  return null;
+}

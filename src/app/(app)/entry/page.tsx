@@ -7,6 +7,7 @@ import {
   BACKFILL_DAYS,
   MIN_DATE,
   addDays,
+  dayOffReason,
   dayStateLabel,
   formatDay,
   isIsoDate,
@@ -47,7 +48,7 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
   const date = isIsoDate(asked) && asked >= MIN_DATE && asked <= today ? asked : today;
 
   const supabase = await createClient();
-  const [{ data: dayData }, { data: recentData }, { data: projectData }, { data: managerData }] = await Promise.all([
+  const [{ data: dayData }, { data: recentData }, { data: projectData }, { data: managerData }, { data: holidayData }] = await Promise.all([
     supabase
       .from("days")
       .select("id, work_date, status, note, state, review_note, review_tasks, tasks(position, description, project_id, project_other, hours, status, blocker)")
@@ -64,7 +65,9 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
     profile.manager_id
       ? supabase.from("profiles").select("full_name, email").eq("id", profile.manager_id).maybeSingle()
       : Promise.resolve({ data: null }),
+    supabase.from("holidays").select("name").eq("holiday_date", date).maybeSingle(),
   ]);
+  const offReason = dayOffReason(date, (holidayData as { name: string } | null)?.name);
 
   const day = dayData as DayRow | null;
   const stateByDate = new Map((recentData ?? []).map((d) => [d.work_date as string, d.state as DayState]));
@@ -127,6 +130,8 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
         editable={editable}
         projects={projects}
         managerName={manager ? manager.full_name || manager.email : null}
+        offReason={offReason}
+        dateLabel={formatDay(date, { weekday: "long", day: "numeric", month: "long" })}
       />
     </AppShell>
   );

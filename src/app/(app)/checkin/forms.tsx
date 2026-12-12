@@ -14,7 +14,8 @@ import {
 } from "./actions";
 
 /** Check in / check out. Asks the browser for the location once, at check-in. */
-export function CheckInButton({ checkedIn, checkedOut }: { checkedIn: boolean; checkedOut: boolean }) {
+export function CheckInButton({ checkedIn, checkedOut, offReason, dateLabel }: { checkedIn: boolean; checkedOut: boolean; offReason: string | null; dateLabel: string }) {
+  const [ask, setAsk] = useState(false);
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<Result | null>(null);
   const [hint, setHint] = useState("");
@@ -22,7 +23,12 @@ export function CheckInButton({ checkedIn, checkedOut }: { checkedIn: boolean; c
   const run = (p: Promise<Result>) =>
     start(async () => setMsg(await p));
 
-  const doCheckIn = () => {
+  const doCheckIn = (confirmed = false) => {
+    if (offReason && !confirmed) {
+      setAsk(true);
+      return;
+    }
+    setAsk(false);
     setMsg(null);
     setHint("");
     if (!("geolocation" in navigator)) {
@@ -48,9 +54,20 @@ export function CheckInButton({ checkedIn, checkedOut }: { checkedIn: boolean; c
   if (checkedOut) return <p className="text-sm text-muted">Done for today.</p>;
   return (
     <div className="flex flex-col items-end gap-2">
-      <Button disabled={pending} onClick={checkedIn ? () => run(checkOut()) : doCheckIn}>
+      <Button disabled={pending} onClick={checkedIn ? () => run(checkOut()) : () => doCheckIn()}>
         {pending ? (checkedIn ? "Checking out…" : "Getting your location…") : checkedIn ? "Check out" : "Check in"}
       </Button>
+      {ask && !checkedIn && (
+        <div className="max-w-xs rounded-lg border border-warning/40 p-3 text-right">
+          <p className="text-sm text-fg">
+            {dateLabel} is a day off ({offReason}). You&apos;re working on it. Is this the right date?
+          </p>
+          <div className="mt-2 flex justify-end gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setAsk(false)}>No</Button>
+            <Button size="sm" disabled={pending} onClick={() => doCheckIn(true)}>Yes, check in</Button>
+          </div>
+        </div>
+      )}
       {msg && !msg.ok && <Notice tone="danger">{msg.message}</Notice>}
       {hint && <Notice className="max-w-xs text-right">{hint}</Notice>}
     </div>

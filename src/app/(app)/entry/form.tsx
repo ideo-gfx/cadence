@@ -52,14 +52,20 @@ export function DayForm({
   editable,
   projects,
   managerName,
+  offReason,
+  dateLabel,
 }: {
   date: string;
   saved: SavedDay | null;
   editable: boolean;
   projects: Project[];
   managerName: string | null;
+  /** Set when the date is a week off or holiday. */
+  offReason: string | null;
+  dateLabel: string;
 }) {
-  const [status, setStatus] = useState<DayStatus>(saved?.status ?? "working");
+  const [status, setStatus] = useState<DayStatus>(saved?.status ?? (offReason ? "holiday" : "working"));
+  const [offAsk, setOffAsk] = useState<{ submit: boolean } | null>(null);
   const [note, setNote] = useState(saved?.note ?? "");
   const [tasks, setTasks] = useState<TaskInput[]>(saved?.tasks.length ? saved.tasks : [emptyTask()]);
   const [result, setResult] = useState<SaveResult | null>(null);
@@ -77,12 +83,20 @@ export function DayForm({
   const update = (i: number, patch: Partial<TaskInput>) =>
     setTasks((ts) => ts.map((t, j) => (j === i ? { ...t, ...patch } : t)));
 
-  function save(submit: boolean) {
+  const workingOnOff = !!offReason && !dayOff;
+
+  function save(submit: boolean, dateConfirmed = false) {
+    // Working on a week off or holiday: confirm the date first, for drafts and submits.
+    if (workingOnOff && !dateConfirmed) {
+      setOffAsk({ submit });
+      return;
+    }
     if (submit && lowHours && !confirmLow) {
       setConfirmLow(true);
       return;
     }
     setConfirmLow(false);
+    setOffAsk(null);
     startTransition(async () => {
       const res = await saveDay({ date, status, note, tasks, submit });
       setResult(res);
@@ -166,6 +180,26 @@ export function DayForm({
       </Field>
 
       <div className="space-y-3">
+        {offReason && (
+          <Notice tone="info">
+            {offReason}. {dayOff ? "Marked as a day off." : "You're working on a day off."}
+          </Notice>
+        )}
+        {offAsk && workingOnOff && (
+          <Card className="border-warning/40 p-4">
+            <p className="text-sm text-fg">
+              {dateLabel} is a day off ({offReason}). You&apos;re logging work on it. Is this the right date?
+            </p>
+            <div className="mt-3 flex gap-2">
+              <Button size="sm" type="button" disabled={pending} onClick={() => save(offAsk.submit, true)}>
+                Yes, I worked on {dateLabel}
+              </Button>
+              <Button size="sm" variant="secondary" type="button" onClick={() => setOffAsk(null)}>
+                No, go back
+              </Button>
+            </div>
+          </Card>
+        )}
         {confirmLow && (
           <Card className="border-warning/40 p-4">
             <p className="text-sm text-fg">

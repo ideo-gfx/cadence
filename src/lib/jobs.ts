@@ -3,11 +3,12 @@ import { esc, sendEmail, siteUrl } from "./email";
 import { buildReport } from "./report";
 import { reportHtml, reportSubject, reportText } from "./report-email";
 import { formatDay, isWorkingDay } from "./workday";
+import { notify } from "./notify";
 
 // Scheduled jobs. Each runs at most once per date and kind (report_runs).
 // Pass the service-role client: these read and stamp everyone's days.
 
-export type JobKind = "report" | "reminder_people" | "reminder_managers" | "offboard" | "leave-auto-approve";
+export type JobKind = "report" | "reminder_people" | "reminder_managers" | "offboard" | "leave-auto-approve" | "chat_clockin" | "chat_timesheet";
 export type JobResult = { kind: JobKind; date: string; status: "done" | "skipped"; detail: string };
 
 /** Claims today's run, or returns false if it already ran. */
@@ -184,4 +185,50 @@ export async function autoApproveLeave(db: SupabaseClient, today: string): Promi
     status: n ? "done" : "skipped",
     detail: n ? `Auto-approved ${n} leave request(s).` : "Nothing to auto-approve.",
   };
+}
+
+/** Active, employed, non-leadership people with no approved full-day leave or company holiday today. */
+async function expectedToday(db: SupabaseClient, today: string): Promise<string[]> {
+  const [{ data: people }, { data: holiday }, { data: leave }, { data: offDays }] = await Promise.all([
+    db.from("profiles").select("*").eq("active", true).neq("role", "executive"),
+    db.from("holidays").select("holiday_date").eq("holiday_date", today).limit(1),
+    db.from("leave_requests").select("user_id, half_day").eq("state", "approved").lte("starts_on", today).gte("ends_on", today),
+    db.from("days").select("user_id").eq("work_date", today).in("status", ["full_day_leave", "holiday"]),
+  ]);
+  if ((holiday ?? []).length > 0) return [];
+  const off = new Set([
+    ...(leave ?? []).filter((l) => !l.half_day).map((l) => l.user_id as string),
+    ...(offDays ?? []).map((d) => d.user_id as string),
+  ]);
+  const employed = (p: { joined_on?: string | null; last_working_day?: string | null }) =>
+    (!p.joined_on || p.joined_on <= today) && (!p.last_working_day || p.last_working_day >= today);
+  return (people ?? []).filter((p) => !off.has(p.id) && employed(p)).map((p) => p.id as string);
+}
+
+/** 10:15 AM: remind people who haven't clocked in. In-app bell plus Google Chat. */
+export async function remindClockIn(db: SupabaseClient, today: string): Promise<JobResult> {
+  const kind = "chat_clockin";
+  if (!isWorkingDay(today)) return skip(kind, today, "Not a working day.");
+  if (!(await claim(db, today, kind))) return skip(kind, today, "Already sent.");
+  const ids = await expectedToday(db, today);
+  const { data: punched } = await db.from("attendance_punches").select("user_id").eq("work_date", today).not("check_in_at", "is", null);
+  const done = new Set((punched ?? []).map((p) => p.user_id as string));
+  const to = ids.filter((i) => !done.has(i));
+  await notify(to, { category: "reminder", title: "Clock in for today", body: "You haven't checked in yet. It takes a few seconds.", href: "/checkin" });
+  await finish(db, today, kind, false, to.length);
+  return { kind, date: today, status: "done", detail: `${to.length} clock-in reminder(s).` };
+}
+
+/** 7 PM: remind people whose timesheet isn't submitted. In-app bell plus Google Chat. */
+export async function remindTimesheetChat(db: SupabaseClient, today: string): Promise<JobResult> {
+  const kind = "chat_timesheet";
+  if (!isWorkingDay(today)) return skip(kind, today, "Not a working day.");
+  if (!(await claim(db, today, kind))) return skip(kind, today, "Already sent.");
+  const ids = await expectedToday(db, today);
+  const { data: days } = await db.from("days").select("user_id").eq("work_date", today).in("state", ["submitted", "approved"]);
+  const done = new Set((days ?? []).map((d) => d.user_id as string));
+  const to = ids.filter((i) => !done.has(i));
+  await notify(to, { category: "reminder", title: "Submit today's timesheet", body: "Log your tasks so your manager can approve them tonight.", href: "/entry" });
+  await finish(db, today, kind, false, to.length);
+  return { kind, date: today, status: "done", detail: `${to.length} timesheet reminder(s).` };
 }

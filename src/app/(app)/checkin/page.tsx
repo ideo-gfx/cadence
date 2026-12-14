@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { Badge, Card, EmptyState, Eyebrow } from "@/components/ui";
 import {
-  fmtTime, hm, isLate, kindLabel, modeLabel, workedHours,
+  fmtDistance, fmtTime, hm, isLate, kindLabel, modeLabel, workedHours,
   type AttendanceSettings, type Punch, type Regularisation,
 } from "@/lib/punches";
 import { createClient, getProfile } from "@/lib/supabase/server";
@@ -94,7 +94,8 @@ export default async function CheckInPage({
                 <Badge tone={mine.work_mode === "office" ? "success" : mine.work_mode === "wfh" ? "secondary" : "warning"}>
                   {mine.location_status === "ok" ? modeLabel[mine.work_mode] : "Location not shared"}
                 </Badge>
-                {mine.distance_m != null && <span>{mine.distance_m} m from {s.office_name}</span>}
+                {mine.place && <span>You checked in from {mine.place}</span>}
+                {mine.distance_m != null && <span>{fmtDistance(mine.distance_m)} from {s.office_name}</span>}
                 {isLate(mine, s) && <Badge tone="warning">Late</Badge>}
                 <span>Worked {hm(workedHours(mine))}{mine.check_out_at ? "" : " so far"}</span>
                 {mine.check_out_at && <span>· out {fmtTime(mine.check_out_at)}</span>}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { Badge, Button, Checkbox, Field, Input, Notice, Select } from "@/components/ui";
+import { Badge, Button, Checkbox, Field, Input, Notice, Select, DateField } from "@/components/ui";
 import { LEAVE_TYPES, dateRange, formatDays, leaveStateLabel, leaveTypeLabel, type LeaveState, type LeaveType } from "@/lib/leave";
 import {
   addHoliday,
@@ -64,11 +64,11 @@ export function RequestLeaveForm({ today }: { today: string }) {
           </Select>
         </Field>
         <Field label="From">
-          <Input name="starts_on" type="date" required value={starts} onChange={(e) => setStarts(e.target.value)} />
+          <DateField name="starts_on" required value={starts} onChange={(e) => setStarts(e.target.value)} />
         </Field>
         {!half && (
           <Field label="Until">
-            <Input name="ends_on" type="date" min={starts} defaultValue={starts} key={starts} />
+            <DateField name="ends_on" min={starts} defaultValue={starts} key={starts} />
           </Field>
         )}
       </div>
@@ -185,7 +185,7 @@ export function HolidayForm() {
   return (
     <form action={action} className="flex flex-wrap items-end gap-3">
       <Field label="Date">
-        <Input name="holiday_date" type="date" required />
+        <DateField name="holiday_date" required />
       </Field>
       <Field label="Name" className="min-w-0 flex-1 basis-48">
         <Input name="name" required placeholder="e.g. Diwali" />
@@ -300,10 +300,10 @@ export function HrRecordLeaveForm({ people, today }: { people: PersonOption[]; t
           </Select>
         </Field>
         <Field label="From">
-          <Input name="starts_on" type="date" required value={starts} onChange={(e) => setStarts(e.target.value)} />
+          <DateField name="starts_on" required value={starts} onChange={(e) => setStarts(e.target.value)} />
         </Field>
         <Field label="To">
-          <Input name="ends_on" type="date" disabled={half} min={starts} defaultValue={today} />
+          <DateField name="ends_on" disabled={half} min={starts} defaultValue={today} />
         </Field>
       </div>
       <Checkbox name="half_day" label="Half day" checked={half} onChange={(e) => setHalf(e.target.checked)} />

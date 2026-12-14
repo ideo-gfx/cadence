@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { MIN_DATE } from "@/lib/workday";
-import { Field, Input } from "./ui";
+import { DateField, Field } from "./ui";
 
 /**
  * Jump to any past day, beyond the quick strip of recent days.
@@ -27,7 +27,7 @@ export function DatePicker({ current, max }: { current: string; max: string }) {
   return (
     <div className="-mt-3 mb-6 flex flex-wrap items-end gap-3">
       <Field label="Pick another date" className="w-44">
-        <Input type="date" min={MIN_DATE} max={max} value={value} onChange={(e) => go(e.target.value)} />
+        <DateField min={MIN_DATE} max={max} value={value} onChange={(e) => go(e.target.value)} />
       </Field>
       <p className="pb-2 text-xs text-muted">Fill in or fix any past day.</p>
     </div>

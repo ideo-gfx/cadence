@@ -11,6 +11,7 @@ export type Punch = {
   location_status: "ok" | "denied" | "unavailable";
   distance_m: number | null;
   accuracy_m: number | null;
+  place: string | null;
   regularised: boolean;
 };
 
@@ -79,3 +80,6 @@ export function workedHours(p: Punch, now = Date.now()) {
 }
 
 export const hm = (h: number) => `${Math.floor(h)}h ${String(Math.round((h % 1) * 60)).padStart(2, "0")}m`;
+
+/** 380 m, or 222 km for long distances. */
+export const fmtDistance = (m: number) => (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`);

@@ -83,3 +83,6 @@ export const hm = (h: number) => `${Math.floor(h)}h ${String(Math.round((h % 1) 
 
 /** 380 m, or 222 km for long distances. */
 export const fmtDistance = (m: number) => (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`);
+
+/** Shown wherever the office is named. Fixed: Cadence is only used by IDEO Graphics. */
+export const OFFICE_NAME = "IDEO Graphics Office";

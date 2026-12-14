@@ -93,7 +93,7 @@ export async function saveOffice(_prev: ActionState, form: FormData): Promise<Ac
   const { error } = await (await createClient())
     .from("attendance_settings")
     .update({
-      office_name: String(form.get("name") ?? "Office").trim() || "Office",
+      office_name: "IDEO Graphics Office",
       office_lat: lat,
       office_lng: lng,
       radius_m: Math.round(num("radius")),

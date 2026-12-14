@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { Button, Checkbox, Field, Input, Notice, Select } from "@/components/ui";
+import { Button, Checkbox, Field, Notice, Select, DateField } from "@/components/ui";
 import { clearBackupApprover, setBackupApprover, setProjectPermission, type ActionState } from "./actions";
 
 type Person = { id: string; name: string };
@@ -44,10 +44,10 @@ export function BackupApproverForm({
           </Select>
         </Field>
         <Field label="From">
-          <Input name="starts_on" type="date" required defaultValue={current?.startsOn ?? today} />
+          <DateField name="starts_on" required defaultValue={current?.startsOn ?? today} />
         </Field>
         <Field label="Until">
-          <Input name="ends_on" type="date" required min={today} defaultValue={current?.endsOn ?? ""} />
+          <DateField name="ends_on" required min={today} defaultValue={current?.endsOn ?? ""} />
         </Field>
       </div>
       <div className="flex flex-wrap items-center gap-3">

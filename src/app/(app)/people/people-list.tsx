@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { Badge, Button, Field, Input, Notice, Select, cx } from "@/components/ui";
+import { Badge, Button, Field, Input, Notice, Select, cx, DateField } from "@/components/ui";
 import { type AccessRole, ACCESS_ROLES, accessLabel, accessOf, statusLabel, statusOf, tenureFor, type PersonStatus } from "@/lib/people";
 import { formatDay } from "@/lib/workday";
 import { addPerson, updateHrDetails, updatePerson, type ActionState } from "./actions";
@@ -239,7 +239,7 @@ function AddMemberForm({
               <Input name="designation" placeholder="e.g. Visual designer" />
             </Field>
             <Field label="Joining date">
-              <Input name="joined_on" type="date" required defaultValue={today} />
+              <DateField name="joined_on" required defaultValue={today} />
             </Field>
           </>
         )}
@@ -422,9 +422,9 @@ function StatusFields({
               : "Cadence switches them off the night after this day and cancels leave booked after it."
           }
         >
-          <Input
+          <DateField
             name="last_working_day"
-            type="date"
+           
             required={status === "resigned"}
             defaultValue={person.last_working_day ?? (status === "left" ? today : "")}
           />
@@ -481,7 +481,7 @@ function AdminEdit({
               <Input name="designation" defaultValue={person.designation} />
             </Field>
             <Field label="Joining date">
-              <Input name="joined_on" type="date" defaultValue={person.joined_on ?? ""} />
+              <DateField name="joined_on" defaultValue={person.joined_on ?? ""} />
             </Field>
           </>
         )}
@@ -520,7 +520,7 @@ function HrEdit({ person, today, warning, onClose }: { person: PersonView; today
           <Input name="designation" defaultValue={person.designation} disabled={left} />
         </Field>
         <Field label="Joining date">
-          <Input name="joined_on" type="date" defaultValue={person.joined_on ?? ""} disabled={left} />
+          <DateField name="joined_on" defaultValue={person.joined_on ?? ""} disabled={left} />
         </Field>
         {left ? (
           <Field label="Status">

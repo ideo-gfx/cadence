@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Button, Field, Input, Notice, Select } from "@/components/ui";
+import { Button, Field, Input, Notice, Select, DateField } from "@/components/ui";
 import { createClient } from "@/lib/supabase/client";
 import {
   ALLOWED, MAX_BYTES, bgvLabel, disputeLabel, docTypeLabel, personDocTypes,
@@ -64,7 +64,7 @@ export function UploadForm({ userId }: { userId: string | null }) {
         </Field>
       ) : <div className="hidden lg:block" />}
       <Field label="Title"><Input name="title" placeholder={userId ? "Aadhaar, Offer letter…" : "Leave policy, Handbook…"} required /></Field>
-      <Field label="Expiry (optional)"><Input name="expiry_on" type="date" /></Field>
+      <Field label="Expiry (optional)"><DateField name="expiry_on" /></Field>
       <Field label={`File (${FILE_HINT})`}><Input name="file" type="file" accept=".pdf,.jpg,.jpeg,.png" required /></Field>
       <Button type="submit" disabled={busy}>{busy ? "Uploading…" : "Upload"}</Button>
       <div className="sm:col-span-2 lg:col-span-5"><Status state={state} /></div>
@@ -107,8 +107,8 @@ export function EntryForm({ userId, kind }: { userId: string; kind: "education" 
         <Field label={edu ? "Qualification" : "Role"}><Input name="title" placeholder={edu ? "B.Des, Animation" : "Motion Designer"} required /></Field>
         <Field label={edu ? "Institution" : "Company"}><Input name="org" required /></Field>
         <Field label={`${edu ? "Certificate" : "Experience letter"} (optional)`}><Input name="file" type="file" accept=".pdf,.jpg,.jpeg,.png" /></Field>
-        <Field label="From"><Input name="started_on" type="date" /></Field>
-        <Field label={edu ? "To" : "To (empty if current)"}><Input name="ended_on" type="date" /></Field>
+        <Field label="From"><DateField name="started_on" /></Field>
+        <Field label={edu ? "To" : "To (empty if current)"}><DateField name="ended_on" /></Field>
         <div className="flex items-end"><Button type="submit" fullWidth disabled={busy}>{busy ? "Saving…" : "Save"}</Button></div>
         <div className="sm:col-span-2 lg:col-span-3"><Status state={state} /></div>
       </form>

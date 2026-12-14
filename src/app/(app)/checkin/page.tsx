@@ -7,13 +7,20 @@ import {
 } from "@/lib/punches";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import { addDays, dayOffReason, formatDay, teamToday } from "@/lib/workday";
+import { History, historyView } from "./history";
 import { CancelRequest, CheckInButton, DecideButtons, OfficeForm, RegulariseForm } from "./forms";
 
 const stateTone = { pending: "warning", approved: "success", declined: "danger", cancelled: "neutral" } as const;
 const stateLabel = { pending: "Waiting", approved: "Approved", declined: "Sent back", cancelled: "Cancelled" } as const;
 const shortTime = (t: string | null) => (t ? t.slice(0, 5) : "");
 
-export default async function CheckInPage() {
+
+export default async function CheckInPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ range?: string; page?: string; flagged?: string }>;
+}) {
+  const q = await searchParams;
   const me = await getProfile();
   if (!me) redirect("/");
   const supabase = await createClient();
@@ -41,14 +48,7 @@ export default async function CheckInPage() {
   const punches = (punchRes.data ?? []) as Punch[];
   const regs = (regRes.data ?? []) as Regularisation[];
   const mine = punches.find((p) => p.work_date === today);
-  // Every punch, plus the week-off and holiday dates in between (no punch on those is normal).
-  const byDate = new Map(punches.map((p) => [p.work_date, p]));
-  const rows: { date: string; p?: Punch; off: boolean }[] = [];
-  for (let d = today; d >= from; d = addDays(d, -1)) {
-    const off = !!dayOffReason(d, holidays.get(d));
-    const p = byDate.get(d);
-    if (p || off) rows.push({ date: d, p, off });
-  }
+  const hist = historyView({ today, from, q, punches, holidays, s });
   const offToday = dayOffReason(today, holidays.get(today));
   const canSetOffice = me.is_admin || me.is_hr;
 
@@ -124,41 +124,7 @@ export default async function CheckInPage() {
         </section>
       )}
 
-      <section className="mb-8">
-        <h2 className="mb-3 text-md font-semibold text-fg">Last 5 weeks</h2>
-        <Card className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted">
-              <tr><th className="p-3 font-medium">Date</th><th className="p-3 font-medium">In</th><th className="p-3 font-medium">Out</th><th className="p-3 font-medium">Hours</th><th className="p-3 font-medium">Where</th><th className="p-3 font-medium">Flags</th></tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 && <tr><td colSpan={6} className="p-3 text-muted">No check-ins yet.</td></tr>}
-              {rows.map(({ date, p, off }) => !p ? (
-                <tr key={date} className="border-t border-line-subtle text-muted">
-                  <td className="p-3">{formatDay(date)}</td>
-                  <td className="p-3" colSpan={4}>—</td>
-                  <td className="p-3"><Badge>{holidays.has(date) ? `Holiday: ${holidays.get(date)}` : "Week off"}</Badge></td>
-                </tr>
-              ) : (
-                <tr key={p.id} className="border-t border-line-subtle">
-                  <td className="p-3">{formatDay(p.work_date)}</td>
-                  <td className="p-3">{fmtTime(p.check_in_at)}</td>
-                  <td className="p-3">{fmtTime(p.check_out_at)}</td>
-                  <td className="p-3">{p.check_out_at ? hm(workedHours(p)) : "—"}</td>
-                  <td className="p-3">{p.location_status === "ok" ? modeLabel[p.work_mode] : "Not shared"}</td>
-                  <td className="space-x-1 p-3">
-                    {off && <Badge tone="secondary">Worked on a day off</Badge>}
-                    {isLate(p, s) && <Badge tone="warning">Late</Badge>}
-                    {!p.check_out_at && p.work_date < today && <Badge tone="danger">Missing check-out</Badge>}
-                    {p.regularised && <Badge>Regularised</Badge>}
-                    {p.location_status !== "ok" && <Badge tone="warning">Location not shared</Badge>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      </section>
+      <History {...hist} today={today} s={s} holidays={holidays} />
 
       <section className="mb-8">
         <h2 className="mb-1 text-md font-semibold text-fg">Request regularisation</h2>

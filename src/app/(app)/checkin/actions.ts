@@ -38,7 +38,7 @@ export async function checkIn(input: { lat?: number; lng?: number; accuracy?: nu
     p_location: input.location,
   };
   let { error } = await supabase.rpc("check_in", { ...args, p_place: place });
-  // Migration 0023 not run yet: check in without the place name.
+  // Migration 0024 not run yet: check in without the place name.
   if (error && /p_place|check_in\(/.test(error.message)) ({ error } = await supabase.rpc("check_in", args));
   if (error) return { ok: false, message: error.message };
   done();

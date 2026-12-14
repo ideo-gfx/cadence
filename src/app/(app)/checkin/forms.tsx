@@ -154,9 +154,6 @@ export function OfficeForm({ s }: { s: { office_name: string; office_lat: number
     navigator.geolocation?.getCurrentPosition((p) => setPos({ lat: String(p.coords.latitude), lng: String(p.coords.longitude) }));
   return (
     <form action={action} className="grid max-w-xl gap-4" key={pos ? `${pos.lat},${pos.lng}` : "form"}>
-      <Field label="Office name">
-        <Input name="name" defaultValue={s.office_name} required />
-      </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Latitude">
           <Input name="lat" defaultValue={pos?.lat ?? s.office_lat ?? ""} required inputMode="decimal" />

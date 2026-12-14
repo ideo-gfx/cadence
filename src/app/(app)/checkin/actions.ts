@@ -8,15 +8,38 @@ export type ActionState = Result | null;
 
 const done = () => revalidatePath("/checkin");
 
+/** "Muzhappilangad, Kannur" for a point, or null. Only the name is kept, never the coordinates. */
+async function placeName(lat: number, lng: number): Promise<string | null> {
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&addressdetails=1&lat=${lat}&lon=${lng}`,
+      { headers: { "User-Agent": "Cadence-HRMS/1.0", "Accept-Language": "en" }, signal: AbortSignal.timeout(4000), cache: "no-store" },
+    );
+    if (!res.ok) return null;
+    const a = ((await res.json()) as { address?: Record<string, string> }).address ?? {};
+    const local = a.suburb || a.neighbourhood || a.village || a.hamlet || a.town || a.city_district || a.city;
+    const area = a.city || a.town || a.county || a.state_district || a.district;
+    const parts = [local, area && area !== local ? area : null, local ? null : a.state].filter(Boolean);
+    return parts.length ? parts.join(", ") : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function checkIn(input: { lat?: number; lng?: number; accuracy?: number; location: "ok" | "denied" | "unavailable" }): Promise<Result> {
   if (!(await getProfile())) return { ok: false, message: "Your session ended. Sign in again." };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("check_in", {
+  const place =
+    input.location === "ok" && input.lat != null && input.lng != null ? await placeName(input.lat, input.lng) : null;
+  const args = {
     p_lat: input.lat ?? null,
     p_lng: input.lng ?? null,
     p_accuracy: input.accuracy ?? null,
     p_location: input.location,
-  });
+  };
+  let { error } = await supabase.rpc("check_in", { ...args, p_place: place });
+  // Migration 0024 not run yet: check in without the place name.
+  if (error && /p_place|check_in\(/.test(error.message)) ({ error } = await supabase.rpc("check_in", args));
   if (error) return { ok: false, message: error.message };
   done();
   return { ok: true, message: "Checked in." };
@@ -70,7 +93,7 @@ export async function saveOffice(_prev: ActionState, form: FormData): Promise<Ac
   const { error } = await (await createClient())
     .from("attendance_settings")
     .update({
-      office_name: String(form.get("name") ?? "Office").trim() || "Office",
+      office_name: "IDEO Graphics Office",
       office_lat: lat,
       office_lng: lng,
       radius_m: Math.round(num("radius")),

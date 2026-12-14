@@ -7,7 +7,7 @@ import {
 } from "@/lib/punches";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import { addDays, dayOffReason, formatDay, teamToday } from "@/lib/workday";
-import { History, historyView } from "./history";
+import { History, historyView, type LeaveSpan } from "./history";
 import { CancelRequest, CheckInButton, DecideButtons, OfficeForm, RegulariseForm } from "./forms";
 
 const stateTone = { pending: "warning", approved: "success", declined: "danger", cancelled: "neutral" } as const;
@@ -27,11 +27,15 @@ export default async function CheckInPage({
   const today = teamToday();
   const from = addDays(today, -35);
 
-  const [settingsRes, punchRes, regRes, holRes] = await Promise.all([
+  const [settingsRes, punchRes, regRes, holRes, leaveRes, rangeRegRes] = await Promise.all([
     supabase.from("attendance_settings").select("*").eq("id", 1).maybeSingle(),
     supabase.from("attendance_punches").select("*").eq("user_id", me.id).gte("work_date", from).order("work_date", { ascending: false }),
     supabase.from("attendance_regularisations").select("*").eq("user_id", me.id).order("created_at", { ascending: false }).limit(10),
     supabase.from("holidays").select("holiday_date, name").gte("holiday_date", from).lte("holiday_date", today),
+    // Leave covering any day in the history window, so those days read "Leave" instead of "No check-in".
+    supabase.from("leave_requests").select("starts_on, ends_on, half_day, leave_type, state").eq("user_id", me.id).in("state", ["pending", "approved"]).lte("starts_on", today).gte("ends_on", from),
+    // Every regularisation request in the window, for the status shown against each day.
+    supabase.from("attendance_regularisations").select("*").eq("user_id", me.id).gte("work_date", from),
   ]);
   const holidays = new Map(((holRes.data ?? []) as { holiday_date: string; name: string }[]).map((h) => [h.holiday_date, h.name]));
 
@@ -48,7 +52,13 @@ export default async function CheckInPage({
   const punches = (punchRes.data ?? []) as Punch[];
   const regs = (regRes.data ?? []) as Regularisation[];
   const mine = punches.find((p) => p.work_date === today);
-  const hist = historyView({ today, from, q, punches, holidays, s });
+  const hist = historyView({
+    today, from, q, punches, holidays, s,
+    leaves: (leaveRes.data ?? []) as LeaveSpan[],
+    regs: (rangeRegRes.data ?? []) as Regularisation[],
+    joinedOn: me.joined_on,
+    lastDay: me.last_working_day,
+  });
   const offToday = dayOffReason(today, holidays.get(today));
   const canSetOffice = me.is_admin || me.is_hr;
 
@@ -124,7 +134,7 @@ export default async function CheckInPage({
         </section>
       )}
 
-      <History {...hist} today={today} s={s} holidays={holidays} />
+      <History {...hist} today={today} s={s} />
 
       <section className="mb-8">
         <h2 className="mb-1 text-md font-semibold text-fg">Request regularisation</h2>

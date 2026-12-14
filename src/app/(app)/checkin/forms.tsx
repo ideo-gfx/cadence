@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { Button, Field, Input, Notice, Select } from "@/components/ui";
+import { Button, Field, Input, Notice, Select, DateField, TimeField } from "@/components/ui";
 import {
   cancelRegularisation,
   checkIn,
@@ -80,7 +80,7 @@ export function RegulariseForm({ today }: { today: string }) {
     <form action={action} key={state?.ok ? "done" : "form"} className="grid max-w-xl gap-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Date">
-          <Input name="date" type="date" max={today} defaultValue={today} required />
+          <DateField name="date" max={today} defaultValue={today} required />
         </Field>
         <Field label="What to correct">
           <Select name="kind" defaultValue="missing_out">
@@ -91,10 +91,10 @@ export function RegulariseForm({ today }: { today: string }) {
           </Select>
         </Field>
         <Field label="Check-in time" hint="Leave blank to keep the recorded one.">
-          <Input name="req_in" type="time" />
+          <TimeField name="req_in" />
         </Field>
         <Field label="Check-out time">
-          <Input name="req_out" type="time" />
+          <TimeField name="req_out" />
         </Field>
         <Field label="Worked from">
           <Select name="mode" defaultValue="">
@@ -171,10 +171,10 @@ export function OfficeForm({ s }: { s: { office_name: string; office_lat: number
           <Input name="grace" type="number" min={0} max={120} defaultValue={s.grace_min} required />
         </Field>
         <Field label="Shift starts">
-          <Input name="shift_start" type="time" defaultValue={s.shift_start.slice(0, 5)} required />
+          <TimeField name="shift_start" defaultValue={s.shift_start.slice(0, 5)} required />
         </Field>
         <Field label="Shift ends">
-          <Input name="shift_end" type="time" defaultValue={s.shift_end.slice(0, 5)} required />
+          <TimeField name="shift_end" defaultValue={s.shift_end.slice(0, 5)} required />
         </Field>
       </div>
       <div className="flex flex-wrap items-center gap-3">

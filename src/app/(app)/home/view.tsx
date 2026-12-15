@@ -28,6 +28,8 @@ function KpiCard({ k }: { k: Kpi }) {
   );
 }
 
+const weekTone = { success: "text-success", secondary: "text-secondary", warning: "text-warning", danger: "text-danger", neutral: "text-muted" } as const;
+
 function PanelHead({ title, link }: { title: string; link?: { label: string; href: string } }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-3">
@@ -119,10 +121,13 @@ function PanelCard({ p }: { p: Panel }) {
         <PanelHead title={p.title} link={p.link} />
         <div className="grid grid-cols-5 gap-2">
           {p.days.map((d) => (
-            <div key={d.label} className={`rounded-lg bg-subtle p-2 text-center ${d.today ? "ring-1 ring-primary" : ""}`}>
+            <div key={d.label} className={`min-w-0 rounded-lg bg-subtle px-1 py-2 text-center ${d.today ? "ring-1 ring-primary" : ""}`}>
               <p className="text-xs text-muted">{d.label}</p>
               <p className="my-1 text-sm font-semibold text-fg">{d.hours}</p>
-              <Badge tone={d.tone} className="max-w-full">{d.state}</Badge>
+              <p className={`flex items-center justify-center gap-1 whitespace-nowrap text-2xs font-medium ${weekTone[d.tone]}`}>
+                <span className="size-1.5 shrink-0 rounded-full bg-current" />
+                {d.state}
+              </p>
             </div>
           ))}
         </div>

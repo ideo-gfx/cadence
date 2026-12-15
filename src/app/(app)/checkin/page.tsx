@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { Badge, Card, EmptyState, Eyebrow } from "@/components/ui";
 import {
-  OFFICE_NAME, fmtDistance, fmtTime, hm, isLate, kindLabel, modeLabel, workedHours,
+  OFFICE_NAME, fmtDistance, fmtTime, hm, isLate, kindLabel, lateByMinutes, modeLabel, workedHours,
   type AttendanceSettings, type Punch, type Regularisation,
 } from "@/lib/punches";
 import { createClient, getProfile } from "@/lib/supabase/server";
@@ -84,22 +84,48 @@ export default async function CheckInPage({
     >
       <Card className="mb-6 p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
+          <div className="min-w-0 flex-1 basis-80">
             <Eyebrow>Today</Eyebrow>
             <p className="mt-1 text-2xl font-semibold text-fg">
               {mine?.check_in_at ? `Checked in ${fmtTime(mine.check_in_at)}` : "Not checked in yet"}
             </p>
             {mine?.check_in_at && (
-              <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
-                <Badge tone={mine.work_mode === "office" ? "success" : mine.work_mode === "wfh" ? "secondary" : "warning"}>
-                  {mine.location_status === "ok" ? modeLabel[mine.work_mode] : "Location not shared"}
-                </Badge>
-                {mine.place && <span>You checked in from {mine.place}</span>}
-                {mine.distance_m != null && <span>{fmtDistance(mine.distance_m)} from {OFFICE_NAME}</span>}
-                {isLate(mine, s) && <Badge tone="warning">Late</Badge>}
-                <span>Worked {hm(workedHours(mine))}{mine.check_out_at ? "" : " so far"}</span>
-                {mine.check_out_at && <span>· out {fmtTime(mine.check_out_at)}</span>}
-              </p>
+              <dl className="mt-4 grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:grid-cols-4">
+                <div>
+                  <dt className="text-xs text-muted">Mode</dt>
+                  <dd className="mt-1">
+                    <Badge tone={mine.work_mode === "office" ? "success" : mine.work_mode === "wfh" ? "secondary" : "warning"}>
+                      {mine.location_status === "ok" ? modeLabel[mine.work_mode] : "Location not shared"}
+                    </Badge>
+                  </dd>
+                </div>
+                <div className="col-span-2 sm:col-span-1">
+                  <dt className="text-xs text-muted">Location</dt>
+                  <dd className="mt-1 text-fg">
+                    {mine.place ?? "Not recorded"}
+                    {mine.distance_m != null && (
+                      <span className="block text-xs text-muted">{fmtDistance(mine.distance_m)} from {OFFICE_NAME}</span>
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted">Arrival</dt>
+                  <dd className="mt-1">
+                    {isLate(mine, s) ? (
+                      <Badge tone="warning">Late by {hm(lateByMinutes(mine, s) / 60)}</Badge>
+                    ) : (
+                      <Badge tone="success">On time</Badge>
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted">{mine.check_out_at ? "Worked" : "Worked so far"}</dt>
+                  <dd className="mt-1 text-fg">
+                    {hm(workedHours(mine))}
+                    {mine.check_out_at && <span className="block text-xs text-muted">Out {fmtTime(mine.check_out_at)}</span>}
+                  </dd>
+                </div>
+              </dl>
             )}
             {offToday && !mine?.check_in_at && (
               <p className="mt-2"><Badge tone="secondary">{offToday}</Badge></p>

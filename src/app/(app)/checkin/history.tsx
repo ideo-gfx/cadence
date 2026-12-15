@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Badge, Card, cx } from "@/components/ui";
 import { leaveTypeLabel, type LeaveType } from "@/lib/leave";
-import { fmtTime, hm, isLate, modeLabel, workedHours, type AttendanceSettings, type Punch, type Regularisation } from "@/lib/punches";
+import { fmtTime, hm, isLate, lateByMinutes, modeLabel, workedHours, type AttendanceSettings, type Punch, type Regularisation } from "@/lib/punches";
 import { addDays, dayOffReason, formatDay } from "@/lib/workday";
 
 export const RANGES = { "5w": "Last 5 weeks", week: "This week", month: "This month" } as const;
@@ -50,7 +50,10 @@ export function historyView({
   const range: Range = q.range === "week" || q.range === "month" ? q.range : "5w";
   const flaggedOnly = q.flagged === "1";
   const dow = new Date(`${today}T00:00:00Z`).getUTCDay() || 7; // Monday = 1
-  const rangeStart = range === "week" ? addDays(today, -(dow - 1)) : range === "month" ? `${today.slice(0, 8)}01` : from;
+  const baseStart = range === "week" ? addDays(today, -(dow - 1)) : range === "month" ? `${today.slice(0, 8)}01` : from;
+
+  // Nothing to show before the person joined, so pages and the date label start there.
+  const rangeStart = joinedOn && joinedOn > baseStart && joinedOn <= today ? joinedOn : baseStart;
 
   // The latest non-cancelled request per day.
   const regByDate = new Map<string, Regularisation>();
@@ -190,7 +193,7 @@ function HistoryLine({ r, today, s }: { r: HistoryRow; today: string; s: Attenda
         <td className="p-3">
           <span className="space-x-1">
             {r.off && <Badge tone="secondary">Worked on a day off</Badge>}
-            {isLate(p, s) && <Badge tone="warning">Late</Badge>}
+            {isLate(p, s) && <Badge tone="warning">Late by {hm(lateByMinutes(p, s) / 60)}</Badge>}
             {!p.check_out_at && r.date < today && <Badge tone="danger">Missing check-out</Badge>}
             {p.regularised && <Badge>Regularised</Badge>}
             {p.location_status !== "ok" && <Badge tone="warning">Location not shared</Badge>}

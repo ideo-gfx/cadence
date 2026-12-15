@@ -44,6 +44,22 @@ const stateTone: Record<DayState, "neutral" | "primary" | "secondary" | "success
   approved: "success",
 };
 
+type Group = { project_id: string; project_other: string; tasks: TaskInput[] };
+
+/** Group saved tasks by project, in order of first appearance. */
+function groupTasks(tasks: TaskInput[]): Group[] {
+  const out: Group[] = [];
+  for (const t of tasks) {
+    let g = out.find((x) => x.project_id === t.project_id && x.project_other === t.project_other);
+    if (!g) {
+      g = { project_id: t.project_id, project_other: t.project_other, tasks: [] };
+      out.push(g);
+    }
+    g.tasks.push(t);
+  }
+  return out;
+}
+
 const totalOf = (tasks: TaskInput[]) => tasks.reduce((sum, t) => sum + (Number(t.hours) || 0), 0);
 
 export function DayForm({
@@ -67,7 +83,8 @@ export function DayForm({
   const [status, setStatus] = useState<DayStatus>(saved?.status ?? (offReason ? "holiday" : "working"));
   const [offAsk, setOffAsk] = useState<{ submit: boolean } | null>(null);
   const [note, setNote] = useState(saved?.note ?? "");
-  const [tasks, setTasks] = useState<TaskInput[]>(saved?.tasks.length ? saved.tasks : [emptyTask()]);
+  const [groups, setGroups] = useState<Group[]>(() => groupTasks(saved?.tasks.length ? saved.tasks : [emptyTask()]));
+  const tasks = groups.flatMap((g) => g.tasks.map((t) => ({ ...t, project_id: g.project_id, project_other: g.project_other })));
   const [result, setResult] = useState<SaveResult | null>(null);
   const [pending, startTransition] = useTransition();
   const [confirmLow, setConfirmLow] = useState(false);
@@ -80,8 +97,20 @@ export function DayForm({
 
   if (!editable) return <ReadOnlyDay saved={saved} projectName={projectName} managerName={managerName} />;
 
-  const update = (i: number, patch: Partial<TaskInput>) =>
-    setTasks((ts) => ts.map((t, j) => (j === i ? { ...t, ...patch } : t)));
+  const patchGroup = (gi: number, patch: Partial<Group>) =>
+    setGroups((gs) => gs.map((g, j) => (j === gi ? { ...g, ...patch } : g)));
+  const patchTask = (gi: number, ti: number, patch: Partial<TaskInput>) =>
+    setGroups((gs) =>
+      gs.map((g, j) => (j === gi ? { ...g, tasks: g.tasks.map((t, k) => (k === ti ? { ...t, ...patch } : t)) } : g)),
+    );
+  const addTask = (gi: number) =>
+    setGroups((gs) => gs.map((g, j) => (j === gi ? { ...g, tasks: [...g.tasks, emptyTask()] } : g)));
+  const removeTask = (gi: number, ti: number) =>
+    setGroups((gs) =>
+      gs
+        .map((g, j) => (j === gi ? { ...g, tasks: g.tasks.filter((_, k) => k !== ti) } : g))
+        .filter((g) => g.tasks.length > 0),
+    );
 
   const workingOnOff = !!offReason && !dayOff;
 
@@ -138,30 +167,88 @@ export function DayForm({
         <section>
           <div className="flex items-baseline justify-between">
             <Eyebrow>Tasks</Eyebrow>
-            <span className={cx("text-sm font-medium", lowHours ? "text-warning" : "text-fg")}>
-              {formatHours(total)} of {formatHours(expected)}
+            <span
+              className={cx("text-sm font-medium", total === 0 ? "text-muted" : lowHours ? "text-warning" : "text-success")}
+            >
+              {formatHours(total)} of {formatHours(expected)}{total >= expected && total > 0 ? " ✓" : ""}
             </span>
           </div>
-          <Card className="mt-3 overflow-hidden">
-            <ol className="divide-y divide-line-subtle">
-              {tasks.map((t, i) => (
-                <TaskRow
-                  key={i}
-                  index={i}
-                  task={t}
-                  projects={projects}
-                  error={result?.errors?.[i]}
-                  onChange={(patch) => update(i, patch)}
-                  onRemove={tasks.length > 1 ? () => setTasks((ts) => ts.filter((_, j) => j !== i)) : undefined}
-                />
-              ))}
-            </ol>
-            <div className="border-t border-line-subtle p-3">
-              <Button variant="ghost" size="sm" type="button" onClick={() => setTasks((ts) => [...ts, emptyTask()])}>
-                + Add task
-              </Button>
-            </div>
-          </Card>
+          <div className="mt-3 space-y-3">
+            {groups.map((g, gi) => {
+              const offset = groups.slice(0, gi).reduce((n, x) => n + x.tasks.length, 0);
+              const subtotal = totalOf(g.tasks);
+              return (
+                <Card key={gi} className="p-4">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="w-full sm:w-60">
+                      <Select
+                        value={g.project_id}
+                        onChange={(e) => patchGroup(gi, { project_id: e.target.value })}
+                        aria-label={`Project ${gi + 1}`}
+                      >
+                        <option value="">No project</option>
+                        {projects.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
+                        <option value="other">Other…</option>
+                      </Select>
+                    </div>
+                    {subtotal > 0 && <Badge tone="neutral">{formatHours(subtotal)}</Badge>}
+                    {groups.length > 1 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        className="ml-auto"
+                        onClick={() => setGroups((gs) => gs.filter((_, j) => j !== gi))}
+                      >
+                        Remove project
+                      </Button>
+                    )}
+                  </div>
+                  {g.project_id === "other" && (
+                    <Input
+                      className="mt-3"
+                      value={g.project_other}
+                      onChange={(e) => patchGroup(gi, { project_other: e.target.value })}
+                      placeholder="Project or client name"
+                      aria-label={`Project ${gi + 1} name`}
+                    />
+                  )}
+                  <ol className="mt-3 space-y-3">
+                    {g.tasks.map((t, ti) => (
+                      <TaskRow
+                        key={ti}
+                        n={offset + ti + 1}
+                        task={t}
+                        error={result?.errors?.[offset + ti]}
+                        onChange={(patch) => patchTask(gi, ti, patch)}
+                        onRemove={tasks.length > 1 ? () => removeTask(gi, ti) : undefined}
+                      />
+                    ))}
+                  </ol>
+                  <button
+                    type="button"
+                    onClick={() => addTask(gi)}
+                    className="mt-3 flex items-center gap-2 text-sm text-fg-secondary transition-colors hover:text-fg"
+                  >
+                    <PlusIcon />
+                    <span>Add task{g.project_id && g.project_id !== "other" ? ` to ${projectName(g.project_id)}` : ""}</span>
+                  </button>
+                </Card>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setGroups((gs) => [...gs, { project_id: "", project_other: "", tasks: [emptyTask()] }])}
+              className="flex items-center gap-2 px-1 text-sm text-fg-secondary transition-colors hover:text-fg"
+            >
+              <PlusIcon />
+              <span>Add another project</span>
+            </button>
+          </div>
         </section>
       )}
 
@@ -230,55 +317,39 @@ export function DayForm({
   );
 }
 
+function PlusIcon() {
+  return (
+    <span className="grid size-8 flex-none place-items-center rounded-full border border-primary/60 bg-primary-light text-lg leading-none text-primary">
+      +
+    </span>
+  );
+}
+
 function TaskRow({
-  index,
+  n,
   task,
-  projects,
   error,
   onChange,
   onRemove,
 }: {
-  index: number;
+  n: number;
   task: TaskInput;
-  projects: Project[];
   error?: string;
   onChange: (patch: Partial<TaskInput>) => void;
   onRemove?: () => void;
 }) {
-  const n = index + 1;
   return (
-    <li className={cx("space-y-3 p-4", error && "bg-danger/5")}>
-      <div className="grid gap-3 sm:grid-cols-[14rem_minmax(0,1fr)]">
-        <Select
-          value={task.project_id}
-          onChange={(e) => onChange({ project_id: e.target.value })}
-          aria-label={`Task ${n} project or client`}
-        >
-          <option value="">No project</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-          <option value="other">Other…</option>
-        </Select>
-        <Input
-          value={task.description}
-          onChange={(e) => onChange({ description: e.target.value })}
-          placeholder="What did you work on?"
-          aria-label={`Task ${n} description`}
-        />
-      </div>
-      {task.project_id === "other" && (
-        <Input
-          value={task.project_other}
-          onChange={(e) => onChange({ project_other: e.target.value })}
-          placeholder="Project or client name"
-          aria-label={`Task ${n} other project`}
-        />
-      )}
+    <li className={cx("space-y-2 rounded-lg", error && "bg-danger/5 p-2")}>
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex w-32 items-center gap-2">
+        <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
+          <Input
+            value={task.description}
+            onChange={(e) => onChange({ description: e.target.value })}
+            placeholder="What did you work on?"
+            aria-label={`Task ${n} description`}
+          />
+        </div>
+        <div className="w-24">
           <Input
             type="number"
             inputMode="decimal"
@@ -287,12 +358,11 @@ function TaskRow({
             step={0.25}
             value={task.hours}
             onChange={(e) => onChange({ hours: e.target.value })}
-            placeholder="0"
+            placeholder="hours"
             aria-label={`Task ${n} hours`}
           />
-          <span className="text-sm text-muted">hours</span>
         </div>
-        <div className="w-40">
+        <div className="w-36">
           <Select
             value={task.status}
             onChange={(e) => onChange({ status: e.target.value as TaskStatus })}
@@ -306,8 +376,8 @@ function TaskRow({
           </Select>
         </div>
         {onRemove && (
-          <Button variant="ghost" size="sm" type="button" onClick={onRemove} className="ml-auto" aria-label={`Remove task ${n}`}>
-            Remove
+          <Button variant="ghost" size="sm" type="button" onClick={onRemove} aria-label={`Remove task ${n}`}>
+            ×
           </Button>
         )}
       </div>

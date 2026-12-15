@@ -7,6 +7,7 @@ import { NAV_COOKIE } from "./navCookie";
 import { Badge, Button, Logo, cx } from "./ui";
 
 export type NavIcon =
+  | "home"
   | "today"
   | "team"
   | "reports"
@@ -19,6 +20,7 @@ export type NavIcon =
   | "attendance"
   | "hr"
   | "payroll"
+  | "billing"
   | "documents"
   | "settings";
 
@@ -287,6 +289,7 @@ const paths: Record<NavIcon | "menu" | "close" | "collapse" | "expand" | "signou
       <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" />
     </>
   ),
+  home: <path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-6h4v6" />,
   signout: <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" />,
   today: (
     <>
@@ -332,6 +335,13 @@ const paths: Record<NavIcon | "menu" | "close" | "collapse" | "expand" | "signou
     <>
       <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
       <path d="M14 3v5h5M9 13h6M9 17h6" />
+    </>
+  ),
+  billing: (
+    <>
+      <path d="M4 19V5" />
+      <path d="M4 19h16" />
+      <path d="M8 16v-5M12 16V8M16 16v-3" />
     </>
   ),
   payroll: (

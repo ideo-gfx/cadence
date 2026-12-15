@@ -25,7 +25,7 @@ export default async function HomePage() {
   const { data: hol } = await supabase.from("holidays").select("name").eq("holiday_date", today).maybeSingle();
   const offToday = dayOffReason(today, hol?.name);
   const dateLabel = formatDay(today, { weekday: "long", day: "numeric", month: "long" });
-  const hoursText = s ? `${clock(s.shift_start)} to ${clock(s.shift_end)}` : "10 AM to 6 PM";
+  const hoursText = s ? `${clock(s.shift_start)} to ${clock(s.shift_end)}` : "10 AM to 7 PM";
   const lateAfter = s
     ? clock(
         `${String(Math.floor((Number(s.shift_start.slice(0, 2)) * 60 + Number(s.shift_start.slice(3, 5)) + s.grace_min) / 60)).padStart(2, "0")}:${String((Number(s.shift_start.slice(3, 5)) + s.grace_min) % 60).padStart(2, "0")}`,

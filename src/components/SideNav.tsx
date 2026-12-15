@@ -20,6 +20,7 @@ export type NavIcon =
   | "attendance"
   | "hr"
   | "payroll"
+  | "billing"
   | "documents"
   | "settings";
 
@@ -334,6 +335,13 @@ const paths: Record<NavIcon | "menu" | "close" | "collapse" | "expand" | "signou
     <>
       <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
       <path d="M14 3v5h5M9 13h6M9 17h6" />
+    </>
+  ),
+  billing: (
+    <>
+      <path d="M4 19V5" />
+      <path d="M4 19h16" />
+      <path d="M8 16v-5M12 16V8M16 16v-3" />
     </>
   ),
   payroll: (

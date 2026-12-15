@@ -107,9 +107,9 @@ export async function getProfile(): Promise<Profile | null> {
 }
 
 export const homeFor: Record<Role, string> = {
-  employee: "/entry",
-  manager: "/team",
-  executive: "/reports",
+  employee: "/home",
+  manager: "/home",
+  executive: "/home",
 };
 
 /**

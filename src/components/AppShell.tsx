@@ -1,4 +1,4 @@
-import { canEditProjects, canManageLeave, canSeeAttendance, homeFor, type Profile } from "@/lib/supabase/server";
+import { canEditProjects, canManageLeave, canSeeAttendance, type Profile } from "@/lib/supabase/server";
 import { accessLabel, accessOf } from "@/lib/people";
 import { SideNav, type NavSection } from "./SideNav";
 
@@ -6,10 +6,10 @@ const homeLabel = { employee: "Today", manager: "Team", executive: "Reports" } a
 
 /** The side navigation. Rendered once by the (app) layout so it doesn't reload between screens. */
 export function AppHeader({ profile, collapsed = false }: { profile: Profile; collapsed?: boolean }) {
-  const work: NavSection["items"] = [];
+  const work: NavSection["items"] = [{ href: "/home", label: "Home", icon: "home" }];
   if (profile.role !== "executive") work.push({ href: "/entry", label: "Today", icon: "today" });
   if (profile.role !== "employee")
-    work.push({ href: homeFor[profile.role], label: homeLabel[profile.role], icon: profile.role === "manager" ? "team" : "reports" });
+    work.push({ href: profile.role === "manager" ? "/team" : "/reports", label: homeLabel[profile.role], icon: profile.role === "manager" ? "team" : "reports" });
   if (profile.role !== "manager" && (profile.is_admin || profile.role === "executive" || profile.backup_for.length > 0))
     work.push({ href: "/team", label: "Team", icon: "team" });
   if (profile.role !== "executive" && profile.is_admin) work.push({ href: "/reports", label: "Reports", icon: "reports" });

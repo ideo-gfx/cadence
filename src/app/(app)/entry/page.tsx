@@ -1,22 +1,23 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
-import { DatePicker } from "@/components/DatePicker";
-import { DayStrip } from "@/components/DayStrip";
+import { DayPicker } from "@/components/DayPicker";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import {
   BACKFILL_DAYS,
   MIN_DATE,
   addDays,
   dayOffReason,
-  dayStateLabel,
   formatDay,
   isIsoDate,
+  isWorkingDay,
   teamToday,
   type DayState,
   type DayStatus,
   type TaskStatus,
 } from "@/lib/workday";
 import { DayForm, type Project, type SavedDay } from "./form";
+
+const minDate = (a: string, b: string) => (a < b ? a : b);
 
 type DayRow = {
   id: string;
@@ -37,18 +38,21 @@ type DayRow = {
   }[];
 };
 
-export default async function EntryPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
+export default async function EntryPage({ searchParams }: { searchParams: Promise<{ date?: string; end?: string }> }) {
   const profile = await getProfile();
   if (!profile) redirect("/");
   if (profile.role === "executive") redirect("/reports");
 
   const today = teamToday();
-  const oldest = addDays(today, -BACKFILL_DAYS);
-  const { date: asked } = await searchParams;
+  const { date: asked, end: askedEnd } = await searchParams;
   const date = isIsoDate(asked) && asked >= MIN_DATE && asked <= today ? asked : today;
+  // The picker shows a week ending on `end`. By default that's today; for an older day, a week around it.
+  const defaultEnd = date >= addDays(today, -(BACKFILL_DAYS - 1)) ? today : minDate(today, addDays(date, 3));
+  const end = isIsoDate(askedEnd) && askedEnd <= today && askedEnd >= addDays(MIN_DATE, 6) ? askedEnd : defaultEnd;
+  const oldest = addDays(end, -6);
 
   const supabase = await createClient();
-  const [{ data: dayData }, { data: recentData }, { data: projectData }, { data: managerData }, { data: holidayData }] = await Promise.all([
+  const [{ data: dayData }, { data: recentData }, { data: projectData }, { data: managerData }, { data: holidayData }, { data: weekHolidays }] = await Promise.all([
     supabase
       .from("days")
       .select("id, work_date, status, note, state, review_note, review_tasks, tasks(position, description, project_id, project_other, hours, status, blocker)")
@@ -60,12 +64,13 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
       .select("work_date, state")
       .eq("user_id", profile.id)
       .gte("work_date", oldest)
-      .lte("work_date", today),
+      .lte("work_date", end),
     supabase.from("projects").select("id, name, active").order("name"),
     profile.manager_id
       ? supabase.from("profiles").select("full_name, email").eq("id", profile.manager_id).maybeSingle()
       : Promise.resolve({ data: null }),
     supabase.from("holidays").select("name").eq("holiday_date", date).maybeSingle(),
+    supabase.from("holidays").select("holiday_date").gte("holiday_date", oldest).lte("holiday_date", end),
   ]);
   const offReason = dayOffReason(date, (holidayData as { name: string } | null)?.name);
 
@@ -98,7 +103,18 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
       })),
   };
 
-  const strip = Array.from({ length: BACKFILL_DAYS + 1 }, (_, i) => addDays(today, -i));
+  const holidaySet = new Set(((weekHolidays ?? []) as { holiday_date: string }[]).map((h) => h.holiday_date));
+  const pick = Array.from({ length: 7 }, (_, i) => addDays(end, -(6 - i)));
+  const href = (d: string, e: string) => {
+    const params = new URLSearchParams();
+    if (d !== today) params.set("date", d);
+    if (e !== today) params.set("end", e);
+    const qs = params.toString();
+    return `/entry${qs ? `?${qs}` : ""}`;
+  };
+  const prevEnd = addDays(end, -7);
+  const nextEnd = minDate(today, addDays(end, 7));
+  const inView = pick.includes(today);
 
   return (
     <AppShell
@@ -106,22 +122,21 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
       title={date === today ? "Today" : formatDay(date, { weekday: "long", day: "numeric", month: "long" })}
       description="Log what you worked on, with hours. Submit when your day is done."
     >
-      <DayStrip
+      <DayPicker
         today={today}
         current={date}
-        days={strip.map((d) => {
-          const state = stateByDate.get(d);
-          return {
-            date: d,
-            href: d === today ? "/entry" : `/entry?date=${d}`,
-            label: state ? dayStateLabel[state] : "Not started",
-            tone:
-              state === "approved" ? "success" : state === "returned" ? "danger" : state === "submitted" ? "secondary" : "muted",
-          };
-        })}
+        days={pick.map((d) => ({
+          date: d,
+          href: href(d, end),
+          state: stateByDate.get(d),
+          off: holidaySet.has(d) ? "Holiday" : !isWorkingDay(d) ? "Week off" : undefined,
+        }))}
+        prevHref={href(date, prevEnd)}
+        nextHref={end === today ? null : href(date, nextEnd)}
+        todayHref={date === today && inView ? null : "/entry"}
+        stateLabel={day?.state ?? null}
+        isEditable={editable}
       />
-
-      <DatePicker key={date} current={date} max={today} />
 
       <DayForm
         key={`${date}-${day?.state ?? "new"}`}

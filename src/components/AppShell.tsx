@@ -31,6 +31,8 @@ export function AppHeader({ profile, collapsed = false }: { profile: Profile; co
       ]
     : [];
 
+  review.push({ href: "/billing", label: profile.role === "employee" && !profile.is_admin && !profile.is_hr ? "Utilisation" : "Billing", icon: "billing" });
+
   const manage: NavSection["items"] = [];
   if (canEditProjects(profile)) manage.push({ href: "/projects", label: "Projects", icon: "projects" });
   if (profile.is_admin || profile.role === "manager") manage.push({ href: "/access", label: "Access", icon: "access" });

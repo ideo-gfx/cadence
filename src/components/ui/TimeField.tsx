@@ -27,7 +27,7 @@ const cell = "mx-auto grid h-9 w-full place-items-center rounded-lg text-sm outl
 
 function Column({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div role="listbox" aria-label={label} className="max-h-56 w-16 overflow-y-auto px-1">
+    <div role="listbox" aria-label={label} className="relative max-h-56 w-16 overflow-y-auto px-1">
       {children}
     </div>
   );
@@ -52,12 +52,19 @@ export function TimeField({ placeholder = "Select a time", ...props }: NativePro
     setValue((p) => (p === v ? p : v));
   });
 
-  // Bring the chosen hour and minute into view when the panel opens.
+  // Bring the chosen hour and minute into view when the panel opens. Scroll each list itself:
+  // scrollIntoView would also scroll the page, and the popover closes when the page scrolls.
   useEffect(() => {
-    if (open) panel.current?.querySelectorAll('[aria-selected="true"]').forEach((el) => el.scrollIntoView({ block: "center" }));
+    if (!open) return;
+    panel.current?.querySelectorAll<HTMLElement>('[aria-selected="true"]').forEach((el) => {
+      const list = el.parentElement;
+      if (list) list.scrollTop = el.offsetTop - list.clientHeight / 2 + el.offsetHeight / 2;
+    });
   }, [open]);
 
   const set = (v: string) => {
+    // Show it straight away: an uncontrolled field has no parent re-render to refresh the display.
+    setValue(v);
     const el = native.current;
     if (el && el.value !== v) {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(el, v);

@@ -138,8 +138,10 @@ export function DayForm({
         <section>
           <div className="flex items-baseline justify-between">
             <Eyebrow>Tasks</Eyebrow>
-            <span className={cx("text-sm font-medium", lowHours ? "text-warning" : "text-fg")}>
-              {formatHours(total)} of {formatHours(expected)}
+            <span
+              className={cx("text-sm font-medium", total === 0 ? "text-muted" : lowHours ? "text-warning" : "text-success")}
+            >
+              {formatHours(total)} of {formatHours(expected)}{total >= expected && total > 0 ? " ✓" : ""}
             </span>
           </div>
           <Card className="mt-3 overflow-hidden">
@@ -278,7 +280,7 @@ function TaskRow({
         />
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex w-32 items-center gap-2">
+        <div className="flex w-40 items-center gap-2">
           <Input
             type="number"
             inputMode="decimal"
@@ -287,7 +289,7 @@ function TaskRow({
             step={0.25}
             value={task.hours}
             onChange={(e) => onChange({ hours: e.target.value })}
-            placeholder="0"
+            placeholder="e.g. 2.5"
             aria-label={`Task ${n} hours`}
           />
           <span className="text-sm text-muted">hours</span>

@@ -22,6 +22,7 @@ export type NavIcon =
   | "payroll"
   | "billing"
   | "documents"
+  | "pip"
   | "settings";
 
 export type NavSection = { label?: string; items: { href: string; label: string; icon: NavIcon }[] };
@@ -335,6 +336,14 @@ const paths: Record<NavIcon | "menu" | "close" | "collapse" | "expand" | "signou
     <>
       <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
       <path d="M14 3v5h5M9 13h6M9 17h6" />
+    </>
+  ),
+  pip: (
+    <>
+      <path d="M4 19V5" />
+      <path d="M4 19h16" />
+      <path d="m7 15 4-4 3 3 5-6" />
+      <path d="M16 8h3v3" />
     </>
   ),
   billing: (

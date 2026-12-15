@@ -72,6 +72,10 @@ const toMinutes = (t: string) => {
 export const isLate = (p: Punch, s: AttendanceSettings) =>
   !!p.check_in_at && istMinutes(p.check_in_at) > toMinutes(s.shift_start) + s.grace_min;
 
+/** Minutes after the shift start (not counting grace), 0 if on time. */
+export const lateByMinutes = (p: Punch, s: AttendanceSettings) =>
+  p.check_in_at ? Math.max(0, istMinutes(p.check_in_at) - toMinutes(s.shift_start)) : 0;
+
 /** Hours between check-in and check-out (or now, if still open). */
 export function workedHours(p: Punch, now = Date.now()) {
   if (!p.check_in_at) return 0;

@@ -12,10 +12,19 @@ const geist = Geist({
 // tab reads "Cadence Beta" there and plain "Cadence" in production.
 const appName = process.env.VERCEL_ENV === "preview" ? "Cadence Beta" : "Cadence";
 
+// BA (preview) gets an amber-ringed favicon so it is easy to tell apart from GA
+// (production) at a glance. The icons live in public/ (GA) and public/ba/ (BA).
+const isBeta = process.env.VERCEL_ENV === "preview";
+const iconDir = isBeta ? "/ba" : "";
+
 export const metadata: Metadata = {
   title: { default: appName, template: `%s · ${appName}` },
   description: "The rhythm of work. Daily updates, timesheets, leave and approvals in one calm workspace.",
   applicationName: appName,
+  icons: {
+    icon: [{ url: `${iconDir}/favicon.ico`, sizes: "any" }],
+    apple: `${iconDir}/apple-icon.png`,
+  },
 };
 
 export const viewport: Viewport = {

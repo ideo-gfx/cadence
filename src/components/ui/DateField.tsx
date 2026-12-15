@@ -31,7 +31,24 @@ const footBtn = "rounded-lg px-2.5 py-1 text-xs font-medium text-brand-fg outlin
  * instead of the browser's. A hidden native date input stays in the form, so
  * values, required checks and onChange work as before.
  */
-export function DateField({ placeholder = "Select a date", ...props }: NativeProps & { placeholder?: string }) {
+export type DateTrigger = (t: {
+  ref: React.RefObject<HTMLButtonElement | null>;
+  onClick: () => void;
+  open: boolean;
+  value: string;
+}) => React.ReactNode;
+
+export function DateField({
+  placeholder = "Select a date",
+  trigger,
+  wrapperClassName,
+  ...props
+}: NativeProps & {
+  placeholder?: string;
+  /** Draw your own button (it must use `ref` and `onClick`) instead of the standard field. */
+  trigger?: DateTrigger;
+  wrapperClassName?: string;
+}) {
   const native = useRef<HTMLInputElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const grid = useRef<HTMLDivElement>(null);
@@ -105,24 +122,28 @@ export function DateField({ placeholder = "Select a date", ...props }: NativePro
   const decade = Math.floor(shown.y / 12) * 12;
 
   return (
-    <div className="relative">
-      <button
-        ref={button}
-        type="button"
-        disabled={props.disabled}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => (open ? setOpen(false) : show())}
-        className={cx(controlClass, "flex cursor-pointer items-center justify-between gap-2 text-left", open && "border-focus ring-3 ring-focus/20")}
-      >
-        <span className={cx("truncate", !value && "text-placeholder")}>
-          {value ? formatDay(value, { day: "numeric", month: "short", year: "numeric" }) : placeholder}
-        </span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-4 shrink-0 text-muted">
-          <rect x="3.5" y="5" width="17" height="15" rx="2" />
-          <path d="M8 3v4M16 3v4M3.5 10h17" />
-        </svg>
-      </button>
+    <div className={cx("relative", wrapperClassName)}>
+      {trigger ? (
+        trigger({ ref: button, onClick: () => (open ? setOpen(false) : show()), open, value })
+      ) : (
+        <button
+          ref={button}
+          type="button"
+          disabled={props.disabled}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => (open ? setOpen(false) : show())}
+          className={cx(controlClass, "flex cursor-pointer items-center justify-between gap-2 text-left", open && "border-focus ring-3 ring-focus/20")}
+        >
+          <span className={cx("truncate", !value && "text-placeholder")}>
+            {value ? formatDay(value, { day: "numeric", month: "short", year: "numeric" }) : placeholder}
+          </span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-4 shrink-0 text-muted">
+            <rect x="3.5" y="5" width="17" height="15" rx="2" />
+            <path d="M8 3v4M16 3v4M3.5 10h17" />
+          </svg>
+        </button>
+      )}
       <input ref={native} type="date" tabIndex={-1} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full opacity-0" {...props} />
 
       <Popover anchor={button} open={open} onClose={() => setOpen(false)} role="dialog" aria-label="Choose a date" className="w-[18.5rem] p-3">

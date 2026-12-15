@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { DatePicker } from "./DatePicker";
+import { CustomDayCard } from "./DatePicker";
 import { PendingLabel } from "./NavLink";
 import { Badge, Card, cx } from "./ui";
 import { dayStateLabel, formatDay, type DayState } from "@/lib/workday";
@@ -68,6 +68,7 @@ export function DayPicker({
   stateLabel: DayState | null;
   isEditable: boolean;
 }) {
+  const stateOfCurrent = stateLabel;
   const first = days[0].date;
   const last = days[days.length - 1].date;
   const fmt = { day: "numeric", month: "short" } as const;
@@ -83,14 +84,11 @@ export function DayPicker({
             <span>{isEditable ? "You can edit this day." : "Locked. Ask your manager to send it back to change it."}</span>
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {todayHref && (
-            <Link href={todayHref} className={navBtn()}>
-              Today
-            </Link>
-          )}
-          <DatePicker key={current} current={current} max={today} />
-        </div>
+        {todayHref && (
+          <Link href={todayHref} className={navBtn()}>
+            Back to today
+          </Link>
+        )}
       </div>
 
       <div className="mt-4 flex items-center gap-2">
@@ -114,7 +112,7 @@ export function DayPicker({
         )}
       </div>
 
-      <nav aria-label="Choose a day" className="mt-3 grid grid-cols-7 gap-1.5">
+      <nav aria-label="Choose a day" className="mt-3 grid grid-cols-7 gap-1.5 sm:grid-cols-8">
         {days.map((d) => {
           const active = d.date === current;
           const isToday = d.date === today;
@@ -130,7 +128,7 @@ export function DayPicker({
                 d.off && !active && "bg-inset",
               )}
             >
-              <span className={cx("text-2xs font-medium uppercase tracking-wide", isToday ? "text-brand-fg" : "text-muted")}>
+              <span className={cx("text-2xs font-medium uppercase sm:tracking-wide", isToday ? "text-brand-fg" : "text-muted")}>
                 {isToday ? "Today" : formatDay(d.date, { weekday: "short" })}
               </span>
               <span className={cx("mt-0.5 text-lg font-semibold leading-none", active ? "text-brand-fg" : d.off ? "text-muted" : "text-fg")}>
@@ -158,9 +156,16 @@ export function DayPicker({
             </Link>
           );
         })}
+        <CustomDayCard
+          current={current}
+          max={today}
+          active={!days.some((d) => d.date === current)}
+          state={stateOfCurrent ?? undefined}
+        />
       </nav>
 
       <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-muted">
+        <span className="flex items-center gap-1.5">Custom opens the calendar for any older day.</span>
         <span className="flex items-center gap-1.5"><span aria-hidden className="size-1.5 rounded-full border border-line-interactive" />Nothing logged</span>
         <span className="flex items-center gap-1.5"><span aria-hidden className="size-1.5 rounded-full bg-warning" />Draft</span>
         <span className="flex items-center gap-1.5"><span aria-hidden className="size-1.5 rounded-full bg-danger" />Sent back</span>

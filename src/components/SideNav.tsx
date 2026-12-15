@@ -7,6 +7,7 @@ import { NAV_COOKIE } from "./navCookie";
 import { Badge, Button, Logo, cx } from "./ui";
 
 export type NavIcon =
+  | "home"
   | "today"
   | "team"
   | "reports"
@@ -287,6 +288,7 @@ const paths: Record<NavIcon | "menu" | "close" | "collapse" | "expand" | "signou
       <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" />
     </>
   ),
+  home: <path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-6h4v6" />,
   signout: <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" />,
   today: (
     <>

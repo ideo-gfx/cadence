@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
-import { Badge, Card, EmptyState, Eyebrow, cx } from "@/components/ui";
+import { Badge, Card, EmptyState, Eyebrow, Icon, cx } from "@/components/ui";
 import { isMonth, loadAttendance, monthLabel, monthOf, shiftMonth, type PersonMonth } from "@/lib/attendance";
 import { LEAVE_TYPES, leaveTypeLabel } from "@/lib/leave";
 import { canSeeAttendance, createClient, getProfile, homeFor, seesAllAttendance } from "@/lib/supabase/server";
@@ -55,11 +55,11 @@ export default async function AttendancePage({
     >
       <div className="mb-6 flex flex-wrap items-center gap-2">
         <Link href={link(shiftMonth(month, -1), person)} className="rounded-lg px-3 py-1.5 text-sm text-fg-secondary hover:bg-hover">
-          ← {monthLabel(shiftMonth(month, -1))}
+          <Icon name="arrow-left" size={16} className="mr-1 inline align-[-3px]" />{monthLabel(shiftMonth(month, -1))}
         </Link>
         {month < thisMonth && (
           <Link href={link(shiftMonth(month, 1), person)} className="rounded-lg px-3 py-1.5 text-sm text-fg-secondary hover:bg-hover">
-            {monthLabel(shiftMonth(month, 1))} →
+            {monthLabel(shiftMonth(month, 1))}<Icon name="arrow-right" size={16} className="ml-1 inline align-[-3px]" />
           </Link>
         )}
         <a
@@ -171,7 +171,7 @@ function PersonDetail({
   return (
     <section>
       <Link href={back} className="text-sm text-link hover:underline">
-        ← Everyone
+        <Icon name="arrow-left" size={16} className="mr-1 inline align-[-3px]" />Everyone
       </Link>
       <h2 className="mt-3 text-lg font-semibold text-fg">{row.name}</h2>
       <p className="text-sm text-fg-secondary">

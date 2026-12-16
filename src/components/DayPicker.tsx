@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CustomDayCard } from "./DatePicker";
 import { PendingLabel } from "./NavLink";
-import { Badge, Card, cx } from "./ui";
+import { Badge, Card, Icon, cx } from "./ui";
 import { dayStateLabel, formatDay, type DayState } from "@/lib/workday";
 
 export type PickerDay = {
@@ -28,18 +28,9 @@ const navBtn = (disabled?: boolean) =>
     disabled ? "pointer-events-none opacity-40" : "hover:bg-subtle hover:text-fg",
   );
 
-const Arrow = ({ dir }: { dir: "left" | "right" }) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-3.5">
-    <path d={dir === "left" ? "m15 6-6 6 6 6" : "m9 6 6 6-6 6"} />
-  </svg>
-);
+const Arrow = ({ dir }: { dir: "left" | "right" }) => <Icon name={dir === "left" ? "chevron-left" : "chevron-right"} size={16} />;
 
-const Lock = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-3 shrink-0">
-    <rect x="5" y="11" width="14" height="9" rx="2" />
-    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-  </svg>
-);
+const Lock = () => <Icon name="lock" size={12} />;
 
 /**
  * One card for choosing the day to log: a week of days you can step back and

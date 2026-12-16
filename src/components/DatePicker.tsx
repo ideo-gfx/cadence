@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { DateField, cx } from "./ui";
+import { DateField, Icon, cx } from "./ui";
 import { dayStateLabel, formatDay, MIN_DATE, type DayState } from "@/lib/workday";
 
 const dot: Record<DayState, { dot: string; text: string }> = {
@@ -69,10 +69,7 @@ export function CustomDayCard({
           ) : (
             <>
               <span className="text-2xs font-medium uppercase tracking-wide text-muted">Custom</span>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-6 text-fg-secondary sm:my-1.5">
-                <rect x="3.5" y="5" width="17" height="15" rx="2" />
-                <path d="M8 3v4M16 3v4M3.5 10h17" />
-              </svg>
+              <Icon name="calendar" size={24} className="text-fg-secondary sm:my-1.5" />
               <span className="text-2xs text-muted">Pick a date</span>
             </>
           )}

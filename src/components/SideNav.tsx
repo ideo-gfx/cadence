@@ -4,7 +4,7 @@ import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { NAV_COOKIE } from "./navCookie";
-import { Badge, Button, Logo, cx } from "./ui";
+import { Badge, Button, Icon, Logo, cx, type IconName } from "./ui";
 
 export type NavIcon =
   | "home"
@@ -24,6 +24,27 @@ export type NavIcon =
   | "documents"
   | "pip"
   | "settings";
+
+/** Meld icon for each destination. */
+const NAV_ICONS: Record<NavIcon, IconName> = {
+  home: "house",
+  today: "calendar",
+  team: "users",
+  reports: "file-text",
+  leave: "umbrella",
+  insights: "chart-column",
+  attendance: "calendar-check",
+  review: "square-check",
+  pip: "trending-up",
+  projects: "folder-kanban",
+  access: "shield-check",
+  people: "user",
+  hr: "id-card",
+  documents: "files",
+  billing: "receipt-text",
+  payroll: "wallet",
+  settings: "settings",
+};
 
 export type NavSection = { label?: string; items: { href: string; label: string; icon: NavIcon }[] };
 
@@ -133,7 +154,7 @@ export function SideNav({
               !collapsed && "lg:grid",
             )}
           >
-            <Icon name="collapse" />
+            <Icon name="panel-left-close" />
           </button>
           <button
             type="button"
@@ -141,7 +162,7 @@ export function SideNav({
             aria-label="Close menu"
             className="-mr-2 grid size-9 place-items-center rounded-lg text-fg-secondary outline-none hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus lg:hidden"
           >
-            <Icon name="close" />
+            <Icon name="x" />
           </button>
         </div>
 
@@ -154,7 +175,7 @@ export function SideNav({
               title="Expand menu (Ctrl+B)"
               className="grid size-8 place-items-center rounded-lg text-muted outline-none hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
             >
-              <Icon name="expand" />
+              <Icon name="panel-left-open" />
             </button>
           </div>
         )}
@@ -194,7 +215,7 @@ export function SideNav({
                   title="Sign out"
                   className="grid size-8 place-items-center rounded-lg text-muted outline-none hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
                 >
-                  <Icon name="signout" />
+                  <Icon name="log-out" />
                 </button>
               </form>
             )}
@@ -244,7 +265,7 @@ function SideLink({
         active ? "bg-primary-light text-brand-fg" : "text-fg-secondary hover:bg-hover hover:text-fg",
       )}
     >
-      <Icon name={icon} className={active ? "text-brand-fg" : "text-muted"} />
+      <Icon name={NAV_ICONS[icon]} className={active ? "text-brand-fg" : "text-muted"} />
       <span className={cx("truncate", collapsed && "lg:hidden")}>{children}</span>
       <Pending collapsed={collapsed} />
     </Link>
@@ -269,133 +290,4 @@ function Pending({ collapsed }: { collapsed: boolean }) {
 function initials(name: string) {
   const parts = name.replace(/@.*/, "").split(/[\s._-]+/).filter(Boolean);
   return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase() || "?";
-}
-
-const paths: Record<NavIcon | "menu" | "close" | "collapse" | "expand" | "signout", React.ReactNode> = {
-  collapse: (
-    <>
-      <rect x="3.5" y="4" width="17" height="16" rx="2" />
-      <path d="M9 4v16M15.5 10l-2 2 2 2" />
-    </>
-  ),
-  expand: (
-    <>
-      <rect x="3.5" y="4" width="17" height="16" rx="2" />
-      <path d="M9 4v16M13.5 10l2 2-2 2" />
-    </>
-  ),
-  settings: (
-    <>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" />
-    </>
-  ),
-  home: <path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-6h4v6" />,
-  signout: <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" />,
-  today: (
-    <>
-      <rect x="3.5" y="5" width="17" height="15" rx="2" />
-      <path d="M8 3v4M16 3v4M3.5 10h17M8 14h3" />
-    </>
-  ),
-  team: (
-    <>
-      <circle cx="9" cy="8" r="3.5" />
-      <path d="M2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5" />
-      <path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.5 3.5 5.2" />
-    </>
-  ),
-  reports: (
-    <>
-      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-      <path d="M14 3v5h5M9 13h6M9 17h4" />
-    </>
-  ),
-  leave: (
-    <>
-      <path d="M12 3a8 8 0 0 1 8 8H4a8 8 0 0 1 8-8z" />
-      <path d="M12 11v8a2 2 0 0 1-4 0" />
-    </>
-  ),
-  insights: <path d="M4 20V10M10 20V4M16 20v-7M21 20H3" />,
-  attendance: (
-    <>
-      <rect x="3.5" y="5" width="17" height="15" rx="2" />
-      <path d="M8 3v4M16 3v4M3.5 10h17M8.5 15l2 2 4-4" />
-    </>
-  ),
-  hr: (
-    <>
-      <rect x="3.5" y="6" width="17" height="14" rx="2" />
-      <path d="M9 6V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6" />
-      <circle cx="12" cy="11.5" r="2" />
-      <path d="M8.5 17c.5-1.6 1.8-2.5 3.5-2.5s3 .9 3.5 2.5" />
-    </>
-  ),
-  documents: (
-    <>
-      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-      <path d="M14 3v5h5M9 13h6M9 17h6" />
-    </>
-  ),
-  pip: (
-    <>
-      <path d="M4 19V5" />
-      <path d="M4 19h16" />
-      <path d="m7 15 4-4 3 3 5-6" />
-      <path d="M16 8h3v3" />
-    </>
-  ),
-  billing: (
-    <>
-      <path d="M4 19V5" />
-      <path d="M4 19h16" />
-      <path d="M8 16v-5M12 16V8M16 16v-3" />
-    </>
-  ),
-  payroll: (
-    <>
-      <rect x="3.5" y="6" width="17" height="12" rx="2" />
-      <circle cx="12" cy="12" r="2.5" />
-      <path d="M7 9.5v.01M17 14.5v.01" />
-    </>
-  ),
-  review: (
-    <>
-      <rect x="3.5" y="3.5" width="17" height="17" rx="2" />
-      <path d="m8 12 3 3 5-6" />
-    </>
-  ),
-  projects: <path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />,
-  access: (
-    <>
-      <path d="M12 3 4.5 6v5.5c0 4.4 3.2 8.2 7.5 9.5 4.3-1.3 7.5-5.1 7.5-9.5V6z" />
-      <path d="m9 12 2 2 4-4" />
-    </>
-  ),
-  people: (
-    <>
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4 21c.7-4 4-6.5 8-6.5s7.3 2.5 8 6.5" />
-    </>
-  ),
-  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
-  close: <path d="M6 6l12 12M18 6 6 18" />,
-};
-
-function Icon({ name, className }: { name: keyof typeof paths; className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.75}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-      className={cx("size-5 shrink-0", className)}
-    >
-      {paths[name]}
-    </svg>
-  );
 }

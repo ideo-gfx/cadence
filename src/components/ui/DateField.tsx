@@ -5,6 +5,7 @@ import { addDays, formatDay, teamToday } from "@/lib/workday";
 import { Chevron, controlClass } from "./Field";
 import { Popover } from "./Popover";
 import { cx } from "./cx";
+import { Icon } from "./Icon";
 
 type NativeProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "className">;
 
@@ -16,11 +17,7 @@ const daysIn = (y: number, m: number) => new Date(Date.UTC(y, m + 1, 0)).getUTCD
 /** 0 = Monday. */
 const weekday = (y: number, m: number, d: number) => (new Date(Date.UTC(y, m, d)).getUTCDay() + 6) % 7;
 
-const Arrow = ({ dir }: { dir: "left" | "right" }) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-4">
-    <path d={dir === "left" ? "m15 6-6 6 6 6" : "m9 6 6 6-6 6"} />
-  </svg>
-);
+const Arrow = ({ dir }: { dir: "left" | "right" }) => <Icon name={dir === "left" ? "chevron-left" : "chevron-right"} size={16} />;
 
 const navBtn = "grid size-8 place-items-center rounded-lg text-fg-secondary outline-none hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-30 disabled:hover:bg-transparent";
 const footBtn = "rounded-lg px-2.5 py-1 text-xs font-medium text-brand-fg outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-40";
@@ -138,10 +135,7 @@ export function DateField({
           <span className={cx("truncate", !value && "text-placeholder")}>
             {value ? formatDay(value, { day: "numeric", month: "short", year: "numeric" }) : placeholder}
           </span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-4 shrink-0 text-muted">
-            <rect x="3.5" y="5" width="17" height="15" rx="2" />
-            <path d="M8 3v4M16 3v4M3.5 10h17" />
-          </svg>
+          <Icon name="calendar" size={16} className="text-muted" />
         </button>
       )}
       <input ref={native} type="date" tabIndex={-1} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full opacity-0" {...props} />

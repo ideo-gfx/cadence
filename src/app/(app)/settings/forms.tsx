@@ -2,7 +2,8 @@
 
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { DESKTOP_KEY, desktopSupported, showDesktopAlert } from "@/components/notifications/desktop";
-import { Button, Field, Input, Notice } from "@/components/ui";
+import { Button, Field, Input, Notice, cx } from "@/components/ui";
+import { THEME_COOKIE, type Theme } from "@/lib/theme";
 import { cancelProfileChange, changePassword, requestProfileChange, setNotificationPref, type ActionState } from "./actions";
 
 export function PasswordForm() {
@@ -182,6 +183,55 @@ export function DesktopAlerts() {
           To allow them, click the lock icon next to the address bar, open Site settings, set Notifications to Allow, then reload this page.
         </p>
       )}
+    </div>
+  );
+}
+
+const themeOptions: { value: Theme; label: string; hint: string }[] = [
+  { value: "dark", label: "Dark", hint: "Easy on the eyes. The default." },
+  { value: "light", label: "Light", hint: "Bright and paper-like." },
+  { value: "system", label: "System", hint: "Match your device." },
+];
+
+/** Picks dark, light or system. Applies at once and is remembered in a cookie. */
+export function ThemeChoice({ initial }: { initial: Theme }) {
+  const [theme, setTheme] = useState<Theme>(initial);
+  const choose = (t: Theme) => {
+    setTheme(t);
+    document.documentElement.setAttribute("data-theme", t);
+    document.cookie = `${THEME_COOKIE}=${t}; path=/; max-age=31536000; samesite=lax`;
+  };
+  return (
+    <div role="radiogroup" aria-label="Theme" className="mt-3 grid gap-3 sm:grid-cols-3">
+      {themeOptions.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={theme === o.value}
+          onClick={() => choose(o.value)}
+          className={cx(
+            "rounded-lg border p-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus",
+            theme === o.value ? "border-primary bg-primary-light" : "border-line-subtle hover:bg-hover",
+          )}
+        >
+          <span
+            aria-hidden
+            className={cx(
+              "mb-2 flex h-14 items-end gap-1 overflow-hidden rounded-md border border-line-subtle p-1.5",
+              o.value === "dark" && "bg-[#121214]",
+              o.value === "light" && "bg-white",
+              o.value === "system" && "bg-[linear-gradient(135deg,#ffffff_50%,#121214_50%)]",
+            )}
+          >
+            <span className="h-3 w-4 rounded-sm bg-[#b92d63]" />
+            <span className="h-6 w-4 rounded-sm bg-[#c73870]" />
+            <span className="h-4 w-4 rounded-sm bg-[#d44784]" />
+          </span>
+          <span className="block text-sm font-medium text-fg">{o.label}</span>
+          <span className="block text-xs text-muted">{o.hint}</span>
+        </button>
+      ))}
     </div>
   );
 }

@@ -3,7 +3,18 @@
 import { Input } from "@/components/ui";
 
 /** A 4-digit CPIN box: digits only, masked, number keypad on phones. */
-export function PinInput({ name, autoFocus, label }: { name: string; autoFocus?: boolean; label: string }) {
+export function PinInput({
+  name,
+  autoFocus,
+  label,
+  autoSubmit,
+}: {
+  name: string;
+  autoFocus?: boolean;
+  label: string;
+  /** Submit the form as soon as the 4th digit is typed. */
+  autoSubmit?: boolean;
+}) {
   return (
     <Input
       name={name}
@@ -18,7 +29,9 @@ export function PinInput({ name, autoFocus, label }: { name: string; autoFocus?:
       placeholder="• • • •"
       className="text-center text-xl tracking-[0.6em]"
       onInput={(e) => {
-        e.currentTarget.value = e.currentTarget.value.replace(/\D/g, "");
+        const input = e.currentTarget;
+        input.value = input.value.replace(/\D/g, "");
+        if (autoSubmit && input.value.length === 4) input.form?.requestSubmit();
       }}
     />
   );

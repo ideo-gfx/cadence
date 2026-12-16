@@ -28,7 +28,7 @@ export function UnlockForm() {
   const [state, action, pending] = useActionState(unlockCpin, null);
   return (
     <form action={action} className="space-y-4">
-      <PinInput name="pin" label="CPIN" autoFocus />
+      <PinInput name="pin" label="CPIN" autoFocus autoSubmit />
       <Button fullWidth disabled={pending}>
         {pending ? "Checking…" : "Unlock"}
       </Button>

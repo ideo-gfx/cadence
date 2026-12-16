@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/AppShell";
 import { NAV_COOKIE } from "@/components/navCookie";
 import { Bell } from "@/components/notifications/Bell";
+import { isUnlocked } from "@/lib/cpin";
 import { getProfile } from "@/lib/supabase/server";
 
 // Signed-in screens share the side navigation. It stays on screen while you move
@@ -12,6 +13,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!profile) redirect("/");
   // A temporary password from an admin has to be replaced before anything else.
   if (profile.must_change_password) redirect("/welcome");
+  // Everyone opens the app with their CPIN (created on first visit).
+  if (!(await isUnlocked(profile.id))) redirect("/cpin");
   // Remembered from the last visit, so the page doesn't jump when it loads.
   const collapsed = (await cookies()).get(NAV_COOKIE)?.value === "collapsed";
   return (

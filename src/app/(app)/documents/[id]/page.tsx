@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@/components/ui";
 import { notFound, redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { createClient, getProfile } from "@/lib/supabase/server";
@@ -19,7 +20,7 @@ export default async function PersonDocumentsPage({ params }: { params: Promise<
     <AppShell
       title={p.full_name || p.email}
       description={[p.employee_code, p.designation].filter(Boolean).join(" · ") + (edits ? "" : " · View only")}
-      actions={<Link href="/documents" className="text-sm text-fg-secondary hover:text-fg">← All people</Link>}
+      actions={<Link href="/documents" className="text-sm text-fg-secondary hover:text-fg"><Icon name="arrow-left" size={16} className="mr-1 inline align-[-3px]" />All people</Link>}
     >
       <PersonVault userId={id} editable={edits} own={false} />
     </AppShell>

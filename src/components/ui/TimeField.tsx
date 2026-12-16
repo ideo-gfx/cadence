@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { controlClass } from "./Field";
 import { Popover } from "./Popover";
+import { Icon } from "./Icon";
 import { cx } from "./cx";
 
 type NativeProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "className">;
@@ -88,10 +89,7 @@ export function TimeField({ placeholder = "Select a time", ...props }: NativePro
         className={cx(controlClass, "flex cursor-pointer items-center justify-between gap-2 text-left", open && "border-focus ring-3 ring-focus/20")}
       >
         <span className={cx("truncate", !value && "text-placeholder")}>{value ? showTime(value) : placeholder}</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-4 shrink-0 text-muted">
-          <circle cx="12" cy="12" r="8.5" />
-          <path d="M12 7.5V12l3 2" />
-        </svg>
+        <Icon name="clock" size={16} className="text-muted" />
       </button>
       <input ref={native} type="time" tabIndex={-1} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full opacity-0" {...props} />
 

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Badge, Card, Eyebrow } from "@/components/ui";
+import { Badge, Card, Eyebrow, Icon } from "@/components/ui";
 import { OFFICE_NAME, fmtTime, hm, modeLabel } from "@/lib/punches";
 import type { HomeData, Kpi, Panel } from "@/lib/home";
 import { WORKDAY_HOURS } from "@/lib/workday";
@@ -36,7 +36,7 @@ function PanelHead({ title, link }: { title: string; link?: { label: string; hre
       <Eyebrow>{title}</Eyebrow>
       {link && (
         <Link href={link.href} className="text-xs text-brand-fg hover:underline">
-          {link.label} →
+          {link.label}<Icon name="arrow-right" size={16} className="ml-1 inline align-[-3px]" />
         </Link>
       )}
     </div>
@@ -53,7 +53,7 @@ function PanelCard({ p }: { p: Panel }) {
             <li key={a.text}>
               <Link href={a.href} className="flex items-center justify-between gap-3 py-2.5 text-sm text-fg hover:text-brand-fg">
                 <span className="flex items-center gap-2"><span className="size-2 shrink-0 rounded-full bg-primary" />{a.text}</span>
-                <span aria-hidden className="text-muted">→</span>
+                <Icon name="arrow-right" size={16} className="text-muted" />
               </Link>
             </li>
           ))}

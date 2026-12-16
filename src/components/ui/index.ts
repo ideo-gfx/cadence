@@ -8,6 +8,7 @@ export { Eyebrow } from "./Eyebrow";
 export { DateField } from "./DateField";
 export { Checkbox, Field, Input, Select } from "./Field";
 export { TimeField } from "./TimeField";
+export { Icon, type IconName } from "./Icon";
 export { Logo, RhythmMark } from "./Logo";
 export { Notice } from "./Notice";
 export { cx } from "./cx";

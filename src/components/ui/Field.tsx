@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { cx } from "./cx";
+import { Icon } from "./Icon";
 import { Popover } from "./Popover";
 
 /** The look shared by every form control: inputs, selects, date and time pickers. */
@@ -16,11 +17,7 @@ export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInp
   return <input className={cx(controlClass, className)} {...props} />;
 }
 
-export const Chevron = ({ className }: { className?: string }) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={cx("size-4 shrink-0", className)}>
-    <path d="m6 9 6 6 6-6" />
-  </svg>
-);
+export const Chevron = ({ className }: { className?: string }) => <Icon name="chevron-down" size={16} className={className} />;
 
 type Item = { kind: "group"; label: string } | { kind: "option"; value: string; text: string; disabled: boolean };
 

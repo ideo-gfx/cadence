@@ -4,8 +4,8 @@
  * Meld design system tokens (https://meld-design-system.vercel.app, v1.12.5).
  * Use these through the Tailwind names in @theme below (bg-surface, text-muted,
  * border-subtle, bg-primary…) or the components in src/components/ui.
- * Each colour is light-dark(light, dark). Dark follows the OS; set
- * data-theme="light" or "dark" on <html> to force one.
+ * Each colour is light-dark(light, dark). Dark is the default; <html data-theme>
+ * is "dark", "light", or "system" (follow the OS). Set in Settings > Appearance.
  */
 :root {
   /* Surfaces */
@@ -66,7 +66,7 @@
   --meld-shadow-sm: 0 2px 8px light-dark(rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0.3));
   --meld-shadow-md: 0 6px 20px light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.4));
 
-  color-scheme: light dark;
+  color-scheme: dark;
 }
 
 :root[data-theme="light"] {
@@ -74,6 +74,9 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
+}
+:root[data-theme="system"] {
+  color-scheme: light dark;
 }
 
 @theme inline {

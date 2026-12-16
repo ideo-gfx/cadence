@@ -64,7 +64,7 @@ export function RequestLeaveForm({ today }: { today: string }) {
           </Select>
         </Field>
         <Field label="From">
-          <DateField name="starts_on" required value={starts} onChange={(e) => setStarts(e.target.value)} />
+          <DateField name="starts_on" required min={`${today.slice(0, 7)}-01`} value={starts} onChange={(e) => setStarts(e.target.value)} />
         </Field>
         {!half && (
           <Field label="Until">

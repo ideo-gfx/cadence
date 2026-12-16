@@ -167,3 +167,58 @@ body {
 :root {
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a85' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
+
+/* Opening animation of the installed app (see components/Splash.tsx). Hidden unless
+   the layout script sets data-splash on <html>. Colours match the app icon. */
+.splash {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: #17151b;
+}
+html[data-splash="1"] .splash {
+  display: flex;
+  animation: splash-out 0.45s ease 1.85s forwards;
+}
+.splash-mark {
+  width: 7.5rem;
+  height: auto;
+  margin-bottom: 0.75rem;
+}
+.splash-cap {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: splash-rise 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+.splash-name {
+  color: #fff;
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  animation: splash-fade 0.6s ease 0.9s both;
+}
+.splash-tag {
+  color: #a3a39f;
+  font-size: 0.875rem;
+  animation: splash-fade 0.6s ease 1.15s both;
+}
+@keyframes splash-rise {
+  from { opacity: 0; transform: translateY(14px) scaleY(0.2); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes splash-fade {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes splash-out {
+  to { opacity: 0; visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash-cap, .splash-name, .splash-tag { animation: none; }
+  html[data-splash="1"] .splash { animation-delay: 0.6s; }
+}

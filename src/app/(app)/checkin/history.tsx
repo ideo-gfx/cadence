@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Badge, Card, cx } from "@/components/ui";
+import { Badge, Card, Icon, cx } from "@/components/ui";
 import { leaveTypeLabel, type LeaveType } from "@/lib/leave";
 import { fmtTime, hm, isLate, lateByMinutes, modeLabel, workedHours, type AttendanceSettings, type Punch, type Regularisation } from "@/lib/punches";
 import { addDays, dayOffReason, formatDay } from "@/lib/workday";
@@ -155,11 +155,11 @@ export function History({
               {formatDay(pageBottom, { day: "numeric", month: "short" })} – {formatDay(pageTop, { day: "numeric", month: "short" })}
             </span>
             <span className="flex items-center gap-1">
-              {page > 1 ? <Link href={href({ page: page - 1 })} className={chip(false)}>← Newer</Link> : <span className={cx(chip(false), "opacity-40")}>← Newer</span>}
+              {page > 1 ? <Link href={href({ page: page - 1 })} className={chip(false)}><Icon name="arrow-left" size={16} className="mr-1 inline align-[-3px]" />Newer</Link> : <span className={cx(chip(false), "opacity-40")}><Icon name="arrow-left" size={16} className="mr-1 inline align-[-3px]" />Newer</span>}
               {Array.from({ length: pageCount }, (_, i) => i + 1).map((n) => (
                 <Link key={n} href={href({ page: n })} className={chip(n === page)} aria-current={n === page ? "page" : undefined}>{n}</Link>
               ))}
-              {page < pageCount ? <Link href={href({ page: page + 1 })} className={chip(false)}>Older →</Link> : <span className={cx(chip(false), "opacity-40")}>Older →</span>}
+              {page < pageCount ? <Link href={href({ page: page + 1 })} className={chip(false)}>Older<Icon name="arrow-right" size={16} className="ml-1 inline align-[-3px]" /></Link> : <span className={cx(chip(false), "opacity-40")}>Older<Icon name="arrow-right" size={16} className="ml-1 inline align-[-3px]" /></span>}
             </span>
           </nav>
         )}

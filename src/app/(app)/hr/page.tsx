@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
-import { Card, EmptyState, Eyebrow, cx } from "@/components/ui";
+import { Card, EmptyState, Eyebrow, Icon, cx } from "@/components/ui";
 import { isMonth, loadAttendance, monthBounds, monthLabel, monthOf, shiftMonth } from "@/lib/attendance";
 import { LEAVE_TYPES, formatDays, leaveTypeLabel, type LeaveType } from "@/lib/leave";
 import { canManageLeave, createClient, getProfile, homeFor } from "@/lib/supabase/server";
@@ -129,11 +129,11 @@ export default async function HrSummaryPage({ searchParams }: { searchParams: Pr
     <AppShell title="HR summary" description={`${monthLabel(month)}: headcount, attendance and leave across the team.`}>
       <div className="mb-6 flex flex-wrap items-center gap-2">
         <Link href={`/hr?month=${shiftMonth(month, -1)}`} className="rounded-lg px-3 py-1.5 text-sm text-fg-secondary hover:bg-hover">
-          ← {monthLabel(shiftMonth(month, -1))}
+          <Icon name="arrow-left" size={16} className="mr-1 inline align-[-3px]" />{monthLabel(shiftMonth(month, -1))}
         </Link>
         {month < thisMonth && (
           <Link href={`/hr?month=${shiftMonth(month, 1)}`} className="rounded-lg px-3 py-1.5 text-sm text-fg-secondary hover:bg-hover">
-            {monthLabel(shiftMonth(month, 1))} →
+            {monthLabel(shiftMonth(month, 1))}<Icon name="arrow-right" size={16} className="ml-1 inline align-[-3px]" />
           </Link>
         )}
         <Link href={`/attendance?month=${month}`} className="ml-auto text-sm text-link hover:underline">

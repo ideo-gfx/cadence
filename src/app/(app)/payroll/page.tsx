@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
-import { Badge, Card, EmptyState } from "@/components/ui";
+import { Badge, Card, EmptyState, Icon } from "@/components/ui";
 import { isMonth, monthLabel, monthOf, shiftMonth } from "@/lib/attendance";
 import { loadSheet, rupees, totalsOf, type PayItem } from "@/lib/payroll";
 import { createClient, getProfile } from "@/lib/supabase/server";
@@ -52,11 +52,11 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
       actions={edits ? <MonthActions month={month} drafts={drafts} total={sheet.slips.length} /> : undefined}
     >
       <div className="mb-6 flex flex-wrap items-center gap-2">
-        <Link href={`/payroll?month=${shiftMonth(month, -1)}`} className="rounded-lg px-3 py-1.5 text-sm text-fg-secondary hover:bg-hover">← {monthLabel(shiftMonth(month, -1))}</Link>
+        <Link href={`/payroll?month=${shiftMonth(month, -1)}`} className="rounded-lg px-3 py-1.5 text-sm text-fg-secondary hover:bg-hover"><Icon name="arrow-left" size={16} className="mr-1 inline align-[-3px]" />{monthLabel(shiftMonth(month, -1))}</Link>
         {month < thisMonth && (
-          <Link href={`/payroll?month=${shiftMonth(month, 1)}`} className="rounded-lg px-3 py-1.5 text-sm text-fg-secondary hover:bg-hover">{monthLabel(shiftMonth(month, 1))} →</Link>
+          <Link href={`/payroll?month=${shiftMonth(month, 1)}`} className="rounded-lg px-3 py-1.5 text-sm text-fg-secondary hover:bg-hover">{monthLabel(shiftMonth(month, 1))}<Icon name="arrow-right" size={16} className="ml-1 inline align-[-3px]" /></Link>
         )}
-        <Link href="/payroll/me" className="ml-auto rounded-lg px-3 py-1.5 text-sm text-brand-fg hover:bg-hover">My payroll →</Link>
+        <Link href="/payroll/me" className="ml-auto rounded-lg px-3 py-1.5 text-sm text-brand-fg hover:bg-hover">My payroll<Icon name="arrow-right" size={16} className="ml-1 inline align-[-3px]" /></Link>
       </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

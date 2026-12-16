@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
-import { Badge, Card, EmptyState } from "@/components/ui";
+import { Badge, Card, EmptyState, Icon } from "@/components/ui";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import { teamToday } from "@/lib/workday";
 import { bgvLabel, bgvTone, dayLabel, daysLeft, disputeLabel, disputeTone, vaultNotReady, type Bgv, type Dispute, type VaultDoc } from "@/lib/vault";
@@ -56,7 +56,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
             {label}{k === "disputes" && openCount > 0 ? ` (${openCount})` : ""}
           </Link>
         ))}
-        <Link href="/documents/me" className="ml-auto px-3.5 py-2 text-sm text-brand-fg">My documents →</Link>
+        <Link href="/documents/me" className="ml-auto px-3.5 py-2 text-sm text-brand-fg">My documents<Icon name="arrow-right" size={16} className="ml-1 inline align-[-3px]" /></Link>
       </div>
 
       {tab === "people" && (
@@ -66,7 +66,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
               <td className="px-5 py-3"><div className="font-medium text-fg">{name.get(p.id)}</div><div className="text-xs text-muted">{[p.employee_code, p.designation].filter(Boolean).join(" · ")}</div></td>
               <td className="px-5 py-3 text-muted">{per(p.id)} documents</td>
               <td className="px-5 py-3"><Badge tone={bgvTone[bs.get(p.id)?.status ?? "not_started"]}>BGV: {bgvLabel[bs.get(p.id)?.status ?? "not_started"]}</Badge></td>
-              <td className="px-5 py-3 text-right"><Link href={`/documents/${p.id}`} className="text-brand-fg">{edits ? "Open" : "View"} →</Link></td>
+              <td className="px-5 py-3 text-right"><Link href={`/documents/${p.id}`} className="text-brand-fg">{edits ? "Open" : "View"}<Icon name="arrow-right" size={16} className="ml-1 inline align-[-3px]" /></Link></td>
             </tr>))}
         </tbody></table></Card>
       )}
@@ -92,7 +92,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
               <td className="px-5 py-3 font-medium text-fg">{name.get(p.id)}</td>
               <td className="px-5 py-3"><Badge tone={bgvTone[b?.status ?? "not_started"]}>{bgvLabel[b?.status ?? "not_started"]}</Badge></td>
               <td className="px-5 py-3 text-muted">{b ? dayLabel(b.updated_at) : "—"}{b?.note ? ` · ${b.note}` : ""}</td>
-              <td className="px-5 py-3 text-right">{edits && <Link href={`/documents/${p.id}`} className="text-brand-fg">Update →</Link>}</td>
+              <td className="px-5 py-3 text-right">{edits && <Link href={`/documents/${p.id}`} className="text-brand-fg">Update<Icon name="arrow-right" size={16} className="ml-1 inline align-[-3px]" /></Link>}</td>
             </tr>); })}
         </tbody></table></Card>
       )}

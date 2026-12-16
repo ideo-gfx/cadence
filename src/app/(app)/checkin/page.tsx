@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { Badge, Card, EmptyState, Eyebrow } from "@/components/ui";
 import {
-  OFFICE_NAME, fmtDistance, fmtTime, hm, isLate, kindLabel, lateByMinutes, modeLabel, workedHours,
+  OFFICE_NAME, fmtDistance, fmtTime, approvedLeaveOn, hm, isLate, kindLabel, lateByMinutes, modeLabel, workedHours,
   type AttendanceSettings, type Punch, type Regularisation,
 } from "@/lib/punches";
 import { createClient, getProfile } from "@/lib/supabase/server";
@@ -60,6 +60,7 @@ export default async function CheckInPage({
     lastDay: me.last_working_day,
   });
   const offToday = dayOffReason(today, holidays.get(today));
+  const onLeave = (await approvedLeaveOn(supabase, me.id, today)) === "full";
   const canSetOffice = me.is_admin || me.is_hr;
 
   // Requests waiting for me to decide. RLS already limits these to people I can see.
@@ -127,16 +128,19 @@ export default async function CheckInPage({
                 </div>
               </dl>
             )}
-            {offToday && !mine?.check_in_at && (
+            {onLeave && !mine?.check_in_at && (
+              <p className="mt-2"><Badge tone="secondary">On leave</Badge></p>
+            )}
+            {offToday && !onLeave && !mine?.check_in_at && (
               <p className="mt-2"><Badge tone="secondary">{offToday}</Badge></p>
             )}
-            {!mine?.check_in_at && (
+            {!mine?.check_in_at && !onLeave && (
               <p className="mt-2 text-sm text-muted">
                 Your browser will ask to use your location. It&apos;s only used to mark Office or Work from home, and we keep the result, not your coordinates.
               </p>
             )}
           </div>
-          <CheckInButton checkedIn={!!mine?.check_in_at} checkedOut={!!mine?.check_out_at} offReason={offToday} dateLabel={formatDay(today, { weekday: "long", day: "numeric", month: "long" })} />
+          <CheckInButton checkedIn={!!mine?.check_in_at} checkedOut={!!mine?.check_out_at} offReason={offToday} onLeave={onLeave} dateLabel={formatDay(today, { weekday: "long", day: "numeric", month: "long" })} />
         </div>
       </Card>
 

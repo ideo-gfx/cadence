@@ -119,9 +119,9 @@ function PanelCard({ p }: { p: Panel }) {
     return (
       <Card className="p-5">
         <PanelHead title={p.title} link={p.link} />
-        <div className="grid grid-cols-5 gap-2">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(5.25rem,1fr))] gap-2">
           {p.days.map((d) => (
-            <div key={d.label} className={`min-w-0 rounded-lg bg-subtle px-1 py-2 text-center ${d.today ? "ring-1 ring-primary" : ""}`}>
+            <div key={d.label} className={`min-w-0 rounded-lg bg-subtle px-2 py-2 text-center ${d.today ? "ring-1 ring-primary" : ""}`}>
               <p className="text-xs text-muted">{d.label}</p>
               <p className="my-1 text-sm font-semibold text-fg">{d.hours}</p>
               <p className={`flex items-center justify-center gap-1 whitespace-nowrap text-2xs font-medium ${weekTone[d.tone]}`}>
@@ -159,7 +159,7 @@ function Panels({ list, className = "" }: { list: Panel[]; className?: string })
 }
 
 
-export function HomeView({ h, offToday, dateLabel, hoursText, lateAfter }: { h: HomeData; offToday: string | null; dateLabel: string; hoursText: string; lateAfter: string | null }) {
+export function HomeView({ h, offToday, onLeave = false, dateLabel, hoursText, lateAfter }: { h: HomeData; onLeave?: boolean; offToday: string | null; dateLabel: string; hoursText: string; lateAfter: string | null }) {
   const mine = h.mine;
   const banner = (
     <Card className="flex flex-wrap items-center gap-5 border-primary/30 bg-gradient-to-r from-primary-light to-surface p-5">
@@ -181,6 +181,8 @@ export function HomeView({ h, offToday, dateLabel, hoursText, lateAfter }: { h: 
               </Badge>
               <span>{mine.place ?? OFFICE_NAME}</span>
             </>
+          ) : onLeave ? (
+            <Badge tone="secondary">On leave today</Badge>
           ) : offToday ? (
             <Badge tone="secondary">{offToday}</Badge>
           ) : (
@@ -188,7 +190,7 @@ export function HomeView({ h, offToday, dateLabel, hoursText, lateAfter }: { h: 
           )}
         </p>
       </div>
-      <CheckInButton checkedIn={!!mine?.check_in_at} checkedOut={!!mine?.check_out_at} offReason={offToday} dateLabel={dateLabel} />
+      <CheckInButton checkedIn={!!mine?.check_in_at} checkedOut={!!mine?.check_out_at} offReason={offToday} onLeave={onLeave} dateLabel={dateLabel} />
     </Card>
   );
 

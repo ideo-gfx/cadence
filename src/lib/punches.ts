@@ -90,3 +90,21 @@ export const fmtDistance = (m: number) => (m < 1000 ? `${m} m` : `${(m / 1000).t
 
 /** Shown wherever the office is named. Fixed: Cadence is only used by IDEO Graphics. */
 export const OFFICE_NAME = "IDEO Graphics Office";
+
+/** The kind of approved leave covering a day: "full", "half" or null. Reads leave_requests as the signed-in person. */
+export async function approvedLeaveOn(
+  db: { from: (t: string) => any }, // eslint-disable-line @typescript-eslint/no-explicit-any
+  userId: string,
+  date: string,
+): Promise<"full" | "half" | null> {
+  const { data } = await db
+    .from("leave_requests")
+    .select("half_day")
+    .eq("user_id", userId)
+    .eq("state", "approved")
+    .lte("starts_on", date)
+    .gte("ends_on", date);
+  const rows = (data ?? []) as { half_day: boolean }[];
+  if (rows.some((r) => !r.half_day)) return "full";
+  return rows.length ? "half" : null;
+}

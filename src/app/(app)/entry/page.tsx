@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
+import Link from "next/link";
+import { Badge, Card, Eyebrow } from "@/components/ui";
 import { DayPicker } from "@/components/DayPicker";
+import { approvedLeaveOn } from "@/lib/punches";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import {
   BACKFILL_DAYS,
@@ -52,7 +55,7 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
   const oldest = addDays(end, -6);
 
   const supabase = await createClient();
-  const [{ data: dayData }, { data: recentData }, { data: projectData }, { data: managerData }, { data: holidayData }, { data: weekHolidays }] = await Promise.all([
+  const [{ data: dayData }, { data: recentData }, { data: projectData }, { data: managerData }, { data: holidayData }, { data: weekHolidays }, { data: punchData }, leaveOn, { data: pendingData }] = await Promise.all([
     supabase
       .from("days")
       .select("id, work_date, status, note, state, review_note, review_tasks, tasks(position, description, project_id, project_other, hours, status, blocker)")
@@ -71,7 +74,25 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
       : Promise.resolve({ data: null }),
     supabase.from("holidays").select("name").eq("holiday_date", date).maybeSingle(),
     supabase.from("holidays").select("holiday_date").gte("holiday_date", oldest).lte("holiday_date", end),
+    supabase.from("attendance_punches").select("work_mode, check_in_at").eq("user_id", profile.id).eq("work_date", date).maybeSingle(),
+    approvedLeaveOn(supabase, profile.id, date),
+    // Other days this month still waiting on you: drafts and days sent back.
+    supabase
+      .from("days")
+      .select("work_date, state")
+      .eq("user_id", profile.id)
+      .in("state", ["draft", "returned"])
+      .gte("work_date", `${today.slice(0, 7)}-01`)
+      .lte("work_date", today)
+      .order("work_date"),
   ]);
+  const pending = ((pendingData ?? []) as { work_date: string; state: DayState }[]).filter((d) => d.work_date !== date);
+  // A fresh day starts from what is already known: approved leave, else how you checked in.
+  const punchMode = (punchData as { work_mode: string; check_in_at: string | null } | null)?.check_in_at
+    ? (punchData as { work_mode: string }).work_mode
+    : null;
+  const suggested: DayStatus | null =
+    leaveOn === "full" ? "full_day_leave" : leaveOn === "half" ? "half_day_leave" : punchMode === "wfh" ? "wfh" : punchMode === "office" ? "working" : null;
   const offReason = dayOffReason(date, (holidayData as { name: string } | null)?.name);
 
   const day = dayData as DayRow | null;
@@ -138,6 +159,31 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
         isEditable={editable}
       />
 
+      {pending.length > 0 && (
+        <Card className="mb-6 p-5">
+          <Eyebrow>Needs your attention</Eyebrow>
+          <p className="mt-1 text-md font-semibold text-fg">
+            {pending.length === 1 ? "1 other timesheet" : `${pending.length} other timesheets`} to submit or fix
+          </p>
+          <ul className="mt-3 divide-y divide-line-subtle">
+            {pending.map((d) => (
+              <li key={d.work_date} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="text-sm text-fg">
+                  {formatDay(d.work_date, { weekday: "long", day: "numeric", month: "long" })}
+                  <Badge tone={d.state === "returned" ? "warning" : "neutral"} className="ml-2">{d.state === "returned" ? "Sent back" : "Draft"}</Badge>
+                </span>
+                <Link
+                  href={`/entry?date=${d.work_date}`}
+                  className="rounded-full border border-line px-3 py-1 text-sm text-fg hover:bg-subtle"
+                >
+                  Complete
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       <DayForm
         key={`${date}-${day?.state ?? "new"}`}
         date={date}
@@ -146,6 +192,7 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
         projects={projects}
         managerName={manager ? manager.full_name || manager.email : null}
         offReason={offReason}
+        suggestedStatus={suggested}
         dateLabel={formatDay(date, { weekday: "long", day: "numeric", month: "long" })}
       />
     </AppShell>

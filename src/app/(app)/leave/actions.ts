@@ -4,7 +4,7 @@ import { approversOf, fmtDate, hrUsers, leaveOf, nameOf, notify } from "@/lib/no
 import { revalidatePath } from "next/cache";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import { LEAVE_TYPES, SETUP_MESSAGE, isMissingSetup, type LeaveType } from "@/lib/leave";
-import { isIsoDate } from "@/lib/workday";
+import { isIsoDate, teamToday } from "@/lib/workday";
 
 export type ActionState = { ok: boolean; message: string } | null;
 
@@ -28,6 +28,7 @@ export async function requestLeave(_prev: ActionState, form: FormData): Promise<
     if (!LEAVE_TYPES.includes(type)) return { ok: false, message: "Pick a leave type." };
     if (!isIsoDate(starts) || !isIsoDate(ends)) return { ok: false, message: "Pick the dates." };
     if (ends < starts) return { ok: false, message: "The end date must be on or after the start date." };
+    if (starts < `${teamToday().slice(0, 7)}-01`) return { ok: false, message: "Leave can't be requested for a previous month. Ask HR to record it for you." };
     const supabase = await createClient();
     const { data, error } = await supabase.rpc("request_leave", {
       p_type: type,

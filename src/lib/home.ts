@@ -157,6 +157,7 @@ export async function loadHome(supabase: SupabaseClient, me: Profile, today: str
   const lastWeekHours = myDays.filter((d) => d.work_date >= lastWeekStart && d.work_date < weekStart).reduce((s, d) => s + hoursOf(d), 0);
   const weekTarget = WORKDAY_HOURS * 5;
   const missing = myDays.filter((d) => d.work_date >= monthStart && (d.state === "draft" || d.state === "returned")).length;
+  const oldestPending = myDays.filter((d) => d.work_date >= monthStart && (d.state === "draft" || d.state === "returned")).map((d) => d.work_date).sort()[0];
   const myMonthPunches = punches.filter((p) => p.user_id === me.id && p.work_date >= monthStart);
   const onTime = settings ? myMonthPunches.filter((p) => !isLate(p, settings)).length : myMonthPunches.length;
   const balances = (leaveBalRes.data ?? []) as { leave_type: string; allowance: number | null; used: number; pending: number; adjusted?: number }[];
@@ -280,7 +281,7 @@ export async function loadHome(supabase: SupabaseClient, me: Profile, today: str
       { label: "Timesheets", value: missing ? `${missing} pending` : "All done", note: missing ? "Draft or sent back" : "Nothing waiting", tone: missing ? "warn" : "ok", href: "/entry" },
       { label: "On time this month", value: myMonthPunches.length ? `${pct(onTime, myMonthPunches.length)}%` : "–", note: `${onTime} of ${myMonthPunches.length} check-ins`, progress: pct(onTime, myMonthPunches.length), href: "/checkin" },
     ];
-    if (missing) att.push({ text: `${plural(missing, "timesheet")} to submit or fix`, href: "/entry" });
+    if (missing) att.push({ text: `${plural(missing, "timesheet")} to submit or fix`, href: oldestPending ? `/entry?date=${oldestPending}` : "/entry" });
     if (!mine) att.push({ text: "You haven't checked in yet today", href: "/checkin" });
     panels.push(attentionPanel(att), weekStrip());
     if (level === "employee") {

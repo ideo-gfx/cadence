@@ -14,7 +14,7 @@ import {
 } from "./actions";
 
 /** Check in / check out. Asks the browser for the location once, at check-in. */
-export function CheckInButton({ checkedIn, checkedOut, offReason, dateLabel }: { checkedIn: boolean; checkedOut: boolean; offReason: string | null; dateLabel: string }) {
+export function CheckInButton({ checkedIn, checkedOut, offReason, dateLabel, onLeave = false }: { checkedIn: boolean; checkedOut: boolean; offReason: string | null; dateLabel: string; onLeave?: boolean }) {
   const [ask, setAsk] = useState(false);
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<Result | null>(null);
@@ -52,6 +52,13 @@ export function CheckInButton({ checkedIn, checkedOut, offReason, dateLabel }: {
   };
 
   if (checkedOut) return <p className="text-sm text-muted">Done for today.</p>;
+  if (onLeave)
+    return (
+      <div className="flex flex-col items-end gap-2">
+        <Button disabled>{checkedIn ? "Check out" : "Check in"}</Button>
+        <p className="max-w-xs text-right text-sm text-muted">You&apos;re on approved leave today, so check-in and check-out are switched off.</p>
+      </div>
+    );
   return (
     <div className="flex flex-col items-end gap-2">
       <Button disabled={pending} onClick={checkedIn ? () => run(checkOut()) : () => doCheckIn()}>

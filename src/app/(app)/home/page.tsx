@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { loadHome, levelLabel, type HomeData } from "@/lib/home";
+import { approvedLeaveOn } from "@/lib/punches";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import { dayOffReason, formatDay, teamToday } from "@/lib/workday";
 import { HomeView } from "./view";
@@ -24,6 +25,7 @@ export default async function HomePage() {
   const s = h.settings;
   const { data: hol } = await supabase.from("holidays").select("name").eq("holiday_date", today).maybeSingle();
   const offToday = dayOffReason(today, hol?.name);
+  const onLeave = (await approvedLeaveOn(supabase, me.id, today)) === "full";
   const dateLabel = formatDay(today, { weekday: "long", day: "numeric", month: "long" });
   const hoursText = s ? `${clock(s.shift_start)} to ${clock(s.shift_end)}` : "10 AM to 7 PM";
   const lateAfter = s
@@ -37,7 +39,7 @@ export default async function HomePage() {
       title={`${greeting()}, ${firstName(me.full_name, me.email)}`}
       description={`${dateLabel} · Office hours ${hoursText} · ${levelLabel[h.level]}`}
     >
-      <HomeView h={h} offToday={offToday} dateLabel={dateLabel} hoursText={hoursText} lateAfter={lateAfter} />
+      <HomeView h={h} onLeave={onLeave} offToday={offToday} dateLabel={dateLabel} hoursText={hoursText} lateAfter={lateAfter} />
     </AppShell>
   );
 }

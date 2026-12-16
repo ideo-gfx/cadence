@@ -222,3 +222,29 @@ html[data-splash="1"] .splash {
   .splash-cap, .splash-name, .splash-tag { animation: none; }
   html[data-splash="1"] .splash { animation-delay: 0.6s; }
 }
+
+/* CPIN face-scan scene (src/app/cpin/FaceScene.tsx): a 7s loop. */
+.cpin-scene * { transform-box: fill-box; }
+.cpin-dl { animation: cpin-dl 7s ease-in-out infinite; }
+.cpin-dr { animation: cpin-dr 7s ease-in-out infinite; }
+@keyframes cpin-dl { 0%, 44% { transform: translateX(0); } 56%, 78% { transform: translateX(-96px); } 92%, 100% { transform: translateX(0); } }
+@keyframes cpin-dr { 0%, 44% { transform: translateX(0); } 56%, 78% { transform: translateX(96px); } 92%, 100% { transform: translateX(0); } }
+.cpin-led { animation: cpin-led 7s infinite; }
+@keyframes cpin-led { 0%, 44% { fill: #6b6670; } 46%, 80% { fill: #34d399; } 86%, 100% { fill: #6b6670; } }
+.cpin-tick { opacity: 0; animation: cpin-tick 7s infinite; }
+@keyframes cpin-tick { 0%, 44% { opacity: 0; transform: scale(.5); } 50%, 80% { opacity: 1; transform: scale(1); } 88%, 100% { opacity: 0; } }
+.cpin-person { animation: cpin-person 7s ease-in-out infinite; }
+@keyframes cpin-person { 0% { opacity: 0; transform: translateY(14px); } 10%, 70% { opacity: 1; transform: none; } 86%, 100% { opacity: 0; transform: translateY(-4px); } }
+.cpin-scan { opacity: 0; animation: cpin-scan 7s ease-in-out infinite; }
+@keyframes cpin-scan { 0%, 12% { opacity: 0; transform: translateY(0); } 14% { opacity: 1; } 26% { transform: translateY(118px); } 38% { transform: translateY(0); } 40% { opacity: 1; } 42%, 100% { opacity: 0; } }
+.cpin-brk { animation: cpin-brk 7s infinite; }
+@keyframes cpin-brk { 0%, 10% { opacity: 0; } 14%, 42% { opacity: 1; stroke: #D44784; } 46%, 80% { opacity: 1; stroke: #34d399; } 88%, 100% { opacity: 0; } }
+.cpin-mesh { opacity: 0; animation: cpin-mesh 7s infinite; }
+@keyframes cpin-mesh { 0%, 20% { opacity: 0; } 30%, 44% { opacity: .9; } 52%, 100% { opacity: 0; } }
+.cpin-hall { animation: cpin-hall 7s infinite; }
+@keyframes cpin-hall { 0%, 40% { opacity: .25; } 56%, 80% { opacity: 1; } 94%, 100% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) {
+  .cpin-scene * { animation: none !important; }
+  .cpin-dl { transform: translateX(-96px); } .cpin-dr { transform: translateX(96px); }
+  .cpin-led { fill: #34d399; } .cpin-tick, .cpin-person, .cpin-hall, .cpin-brk { opacity: 1; stroke: #34d399; }
+}

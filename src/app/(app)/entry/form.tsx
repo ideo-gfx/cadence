@@ -69,6 +69,7 @@ export function DayForm({
   projects,
   managerName,
   offReason,
+  suggestedStatus,
   dateLabel,
 }: {
   date: string;
@@ -78,9 +79,10 @@ export function DayForm({
   managerName: string | null;
   /** Set when the date is a week off or holiday. */
   offReason: string | null;
+  suggestedStatus?: DayStatus | null;
   dateLabel: string;
 }) {
-  const [status, setStatus] = useState<DayStatus>(saved?.status ?? (offReason ? "holiday" : "working"));
+  const [status, setStatus] = useState<DayStatus>(saved?.status ?? suggestedStatus ?? (offReason ? "holiday" : "working"));
   const [offAsk, setOffAsk] = useState<{ submit: boolean } | null>(null);
   const [note, setNote] = useState(saved?.note ?? "");
   const [groups, setGroups] = useState<Group[]>(() => groupTasks(saved?.tasks.length ? saved.tasks : [emptyTask()]));
@@ -159,6 +161,7 @@ export function DayForm({
               : status === "half_day_leave"
                 ? `Log the half you worked (about ${formatHours(expected)}).`
                 : `A full day is about ${formatHours(expected)}.`}
+            {!saved && suggestedStatus && status === suggestedStatus && " Filled in from your check-in and leave."}
           </p>
         </div>
       </Card>

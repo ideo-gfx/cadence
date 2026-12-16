@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { DayPicker } from "@/components/DayPicker";
+import { approvedLeaveOn } from "@/lib/punches";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import {
   BACKFILL_DAYS,
@@ -52,7 +53,7 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
   const oldest = addDays(end, -6);
 
   const supabase = await createClient();
-  const [{ data: dayData }, { data: recentData }, { data: projectData }, { data: managerData }, { data: holidayData }, { data: weekHolidays }] = await Promise.all([
+  const [{ data: dayData }, { data: recentData }, { data: projectData }, { data: managerData }, { data: holidayData }, { data: weekHolidays }, { data: punchData }, leaveOn] = await Promise.all([
     supabase
       .from("days")
       .select("id, work_date, status, note, state, review_note, review_tasks, tasks(position, description, project_id, project_other, hours, status, blocker)")
@@ -71,7 +72,15 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
       : Promise.resolve({ data: null }),
     supabase.from("holidays").select("name").eq("holiday_date", date).maybeSingle(),
     supabase.from("holidays").select("holiday_date").gte("holiday_date", oldest).lte("holiday_date", end),
+    supabase.from("attendance_punches").select("work_mode, check_in_at").eq("user_id", profile.id).eq("work_date", date).maybeSingle(),
+    approvedLeaveOn(supabase, profile.id, date),
   ]);
+  // A fresh day starts from what is already known: approved leave, else how you checked in.
+  const punchMode = (punchData as { work_mode: string; check_in_at: string | null } | null)?.check_in_at
+    ? (punchData as { work_mode: string }).work_mode
+    : null;
+  const suggested: DayStatus | null =
+    leaveOn === "full" ? "full_day_leave" : leaveOn === "half" ? "half_day_leave" : punchMode === "wfh" ? "wfh" : punchMode === "office" ? "working" : null;
   const offReason = dayOffReason(date, (holidayData as { name: string } | null)?.name);
 
   const day = dayData as DayRow | null;
@@ -146,6 +155,7 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
         projects={projects}
         managerName={manager ? manager.full_name || manager.email : null}
         offReason={offReason}
+        suggestedStatus={suggested}
         dateLabel={formatDay(date, { weekday: "long", day: "numeric", month: "long" })}
       />
     </AppShell>

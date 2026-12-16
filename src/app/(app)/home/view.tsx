@@ -159,7 +159,7 @@ function Panels({ list, className = "" }: { list: Panel[]; className?: string })
 }
 
 
-export function HomeView({ h, offToday, dateLabel, hoursText, lateAfter }: { h: HomeData; offToday: string | null; dateLabel: string; hoursText: string; lateAfter: string | null }) {
+export function HomeView({ h, offToday, onLeave = false, dateLabel, hoursText, lateAfter }: { h: HomeData; onLeave?: boolean; offToday: string | null; dateLabel: string; hoursText: string; lateAfter: string | null }) {
   const mine = h.mine;
   const banner = (
     <Card className="flex flex-wrap items-center gap-5 border-primary/30 bg-gradient-to-r from-primary-light to-surface p-5">
@@ -181,6 +181,8 @@ export function HomeView({ h, offToday, dateLabel, hoursText, lateAfter }: { h: 
               </Badge>
               <span>{mine.place ?? OFFICE_NAME}</span>
             </>
+          ) : onLeave ? (
+            <Badge tone="secondary">On leave today</Badge>
           ) : offToday ? (
             <Badge tone="secondary">{offToday}</Badge>
           ) : (
@@ -188,7 +190,7 @@ export function HomeView({ h, offToday, dateLabel, hoursText, lateAfter }: { h: 
           )}
         </p>
       </div>
-      <CheckInButton checkedIn={!!mine?.check_in_at} checkedOut={!!mine?.check_out_at} offReason={offToday} dateLabel={dateLabel} />
+      <CheckInButton checkedIn={!!mine?.check_in_at} checkedOut={!!mine?.check_out_at} offReason={offToday} onLeave={onLeave} dateLabel={dateLabel} />
     </Card>
   );
 

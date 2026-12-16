@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
+import { FRESH_COOKIE } from "./cpin-names";
 
 /** Cadence PIN: a 4-digit PIN that unlocks the app. Stored only as a salted hash. */
 export const CPIN_COOKIE = "cadence_cpin_ok";
@@ -7,7 +8,7 @@ export const MAX_TRIES = 5;
 export const LOCK_MINUTES = 15;
 export const RESET_MINUTES = 10;
 // An unlock lasts until the app is closed, and never more than this long.
-const UNLOCK_HOURS = 12;
+const UNLOCK_HOURS = 2;
 
 const pepper = () => process.env.SUPABASE_SERVICE_ROLE_KEY ?? "cadence-dev-pepper";
 
@@ -45,6 +46,8 @@ export async function setUnlocked(userId: string) {
     path: "/",
     // No maxAge: a session cookie, gone when the app is closed.
   });
+  // Tells the installed app "this launch was just unlocked" (see LockGuard).
+  (await cookies()).set(FRESH_COOKIE, "1", { path: "/", maxAge: 60, sameSite: "lax" });
 }
 
 export async function clearUnlocked() {

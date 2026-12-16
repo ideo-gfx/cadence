@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/AppShell";
 import { NAV_COOKIE } from "@/components/navCookie";
+import { LockGuard } from "@/components/LockGuard";
 import { Bell } from "@/components/notifications/Bell";
 import { isUnlocked } from "@/lib/cpin";
 import { getProfile } from "@/lib/supabase/server";
@@ -30,6 +31,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Bell />
         </div>
       </div>
+      <LockGuard />
       {children}
     </div>
   );

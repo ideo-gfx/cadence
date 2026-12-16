@@ -119,9 +119,9 @@ function PanelCard({ p }: { p: Panel }) {
     return (
       <Card className="p-5">
         <PanelHead title={p.title} link={p.link} />
-        <div className="grid grid-cols-5 gap-2">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(5.25rem,1fr))] gap-2">
           {p.days.map((d) => (
-            <div key={d.label} className={`min-w-0 rounded-lg bg-subtle px-1 py-2 text-center ${d.today ? "ring-1 ring-primary" : ""}`}>
+            <div key={d.label} className={`min-w-0 rounded-lg bg-subtle px-2 py-2 text-center ${d.today ? "ring-1 ring-primary" : ""}`}>
               <p className="text-xs text-muted">{d.label}</p>
               <p className="my-1 text-sm font-semibold text-fg">{d.hours}</p>
               <p className={`flex items-center justify-center gap-1 whitespace-nowrap text-2xs font-medium ${weekTone[d.tone]}`}>

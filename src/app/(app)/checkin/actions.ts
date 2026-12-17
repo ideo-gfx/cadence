@@ -1,12 +1,18 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { requestLeave } from "@/app/(app)/leave/actions";
+import { LEAVE_TYPES, leaveYearOf, type LeaveType } from "@/lib/leave";
 import { createClient, getProfile } from "@/lib/supabase/server";
+import { teamToday } from "@/lib/workday";
 
 export type Result = { ok: boolean; message: string };
 export type ActionState = Result | null;
 
-const done = () => revalidatePath("/checkin");
+const done = () => {
+  revalidatePath("/checkin");
+  revalidatePath("/home");
+};
 
 /** "Muzhappilangad, Kannur" for a point, or null. Only the name is kept, never the coordinates. */
 async function placeName(lat: number, lng: number): Promise<string | null> {
@@ -51,6 +57,52 @@ export async function checkOut(): Promise<Result> {
   if (error) return { ok: false, message: error.message };
   done();
   return { ok: true, message: "Checked out." };
+}
+
+export async function startBreak(kind: "lunch" | "short" | "personal"): Promise<Result> {
+  if (!(await getProfile())) return { ok: false, message: "Your session ended. Sign in again." };
+  const { error } = await (await createClient()).rpc("start_break", { p_kind: kind });
+  if (error) return { ok: false, message: /start_break/.test(error.message) ? "Breaks aren't switched on yet. Ask an admin to run migration 0030." : error.message };
+  done();
+  return { ok: true, message: "Break started." };
+}
+
+export async function endBreak(): Promise<Result> {
+  if (!(await getProfile())) return { ok: false, message: "Your session ended. Sign in again." };
+  const { error } = await (await createClient()).rpc("end_break");
+  if (error) return { ok: false, message: error.message };
+  done();
+  return { ok: true, message: "Welcome back." };
+}
+
+/** Days left of each leave type this leave year, for the early check-out offer. null = no limit. */
+export async function leaveLeft(): Promise<Partial<Record<LeaveType, number | null>>> {
+  const me = await getProfile();
+  if (!me) return {};
+  const supabase = await createClient();
+  const year = leaveYearOf(teamToday());
+  const out: Partial<Record<LeaveType, number | null>> = {};
+  await Promise.all(
+    LEAVE_TYPES.map(async (t) => {
+      const { data, error } = await supabase.rpc("leave_left", { p_user: me.id, p_type: t, p_year: year });
+      if (!error) out[t] = data === null ? null : Number(data);
+    }),
+  );
+  return out;
+}
+
+/** Leaving early: book a half-day leave for today, then check out. If the leave is refused, nothing else happens. */
+export async function checkOutWithHalfDay(type: LeaveType): Promise<Result> {
+  if (!(await getProfile())) return { ok: false, message: "Your session ended. Sign in again." };
+  const form = new FormData();
+  form.set("leave_type", type);
+  form.set("starts_on", teamToday());
+  form.set("half_day", "on");
+  form.set("reason", "Left early (half day), applied at check-out");
+  const leave = await requestLeave(null, form);
+  if (!leave?.ok) return { ok: false, message: leave?.message ?? "Couldn't apply the leave." };
+  const out = await checkOut();
+  return out.ok ? { ok: true, message: `${leave.message} Checked out.` } : { ok: false, message: `Leave sent, but check-out failed: ${out.message}` };
 }
 
 export async function requestRegularisation(_prev: ActionState, form: FormData): Promise<ActionState> {

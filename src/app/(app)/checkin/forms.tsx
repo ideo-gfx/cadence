@@ -1,11 +1,19 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
-import { Button, Field, Input, Notice, Select, DateField, TimeField } from "@/components/ui";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { Button, Field, Input, Notice, Select, DateField, TimeField, buttonClass, cx } from "@/components/ui";
+import { Popover } from "@/components/ui/Popover";
+import { LEAVE_TYPES, leaveTypeLabel, type LeaveType } from "@/lib/leave";
+import { breakLabel, hm, workedHours, type Punch } from "@/lib/punches";
+import { WORKDAY_HOURS } from "@/lib/workday";
 import {
   cancelRegularisation,
   checkIn,
   checkOut,
+  checkOutWithHalfDay,
+  endBreak,
+  leaveLeft,
+  startBreak,
   decideRegularisation,
   requestRegularisation,
   saveOffice,
@@ -14,14 +22,61 @@ import {
 } from "./actions";
 
 /** Check in / check out. Asks the browser for the location once, at check-in. */
-export function CheckInButton({ checkedIn, checkedOut, offReason, dateLabel, onLeave = false }: { checkedIn: boolean; checkedOut: boolean; offReason: string | null; dateLabel: string; onLeave?: boolean }) {
+export type PunchState = { checkInAt: string; breakMinutes: number; onBreakSince: string | null };
+
+type Step = null | "short" | "leave" | "break";
+const BREAK_KINDS = ["lunch", "short", "personal"] as const;
+
+/** A centred window over a dimmed page. */
+function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-label={title} className={cx("w-full rounded-2xl border border-line-subtle bg-surface p-6 shadow-meld-md", wide ? "max-w-2xl" : "max-w-md")}>
+        <h2 className="text-lg font-semibold text-fg">{title}</h2>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function CheckInButton({ checkedIn, checkedOut, offReason, dateLabel, onLeave = false, punch }: { checkedIn: boolean; checkedOut: boolean; offReason: string | null; dateLabel: string; onLeave?: boolean; punch?: PunchState }) {
   const [ask, setAsk] = useState(false);
+  const [step, setStep] = useState<Step>(null);
+  const [menu, setMenu] = useState(false);
+  const chevron = useRef<HTMLButtonElement>(null);
+  const [kind, setKind] = useState<(typeof BREAK_KINDS)[number]>("lunch");
+  const [leaveType, setLeaveType] = useState<LeaveType>("casual");
+  const [left, setLeft] = useState<Partial<Record<LeaveType, number | null>> | null>(null);
+  const [worked, setWorked] = useState(0);
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<Result | null>(null);
   const [hint, setHint] = useState("");
 
   const run = (p: Promise<Result>) =>
-    start(async () => setMsg(await p));
+    start(async () => {
+      const r = await p;
+      setMsg(r);
+      if (r.ok) setStep(null);
+    });
+
+  useEffect(() => {
+    if (step === "leave" && !left) leaveLeft().then(setLeft);
+  }, [step, left]);
+
+  /** Check out; under the full day it asks first. */
+  const tryCheckOut = () => {
+    setMenu(false);
+    setMsg(null);
+    const w = punch ? workedHours({ check_in_at: punch.checkInAt, check_out_at: null, break_minutes: punch.breakMinutes, on_break_since: punch.onBreakSince } as Punch) : WORKDAY_HOURS;
+    setWorked(w);
+    if (w < WORKDAY_HOURS) setStep("short");
+    else run(checkOut());
+  };
 
   const doCheckIn = (confirmed = false) => {
     if (offReason && !confirmed) {
@@ -59,11 +114,45 @@ export function CheckInButton({ checkedIn, checkedOut, offReason, dateLabel, onL
         <p className="max-w-xs text-right text-sm text-muted">You&apos;re on approved leave today, so check-in and check-out are switched off.</p>
       </div>
     );
+  const short = Math.max(0, WORKDAY_HOURS - worked);
   return (
     <div className="flex flex-col items-end gap-2">
-      <Button disabled={pending} onClick={checkedIn ? () => run(checkOut()) : () => doCheckIn()}>
-        {pending ? (checkedIn ? "Checking out…" : "Getting your location…") : checkedIn ? "Check out" : "Check in"}
-      </Button>
+      {!checkedIn ? (
+        <Button disabled={pending} onClick={() => doCheckIn()}>
+          {pending ? "Getting your location…" : "Check in"}
+        </Button>
+      ) : punch?.onBreakSince ? (
+        <div className="flex gap-2">
+          <Button disabled={pending} onClick={() => run(endBreak())}>{pending ? "…" : "Resume work"}</Button>
+          <Button variant="secondary" disabled={pending} onClick={tryCheckOut}>Check out</Button>
+        </div>
+      ) : (
+        <div className="flex">
+          <Button disabled={pending} className="rounded-r-none" onClick={tryCheckOut}>{pending ? "Checking out…" : "Check out"}</Button>
+          <button
+            ref={chevron}
+            type="button"
+            disabled={pending}
+            aria-label="More check-out options"
+            aria-haspopup="menu"
+            aria-expanded={menu}
+            className={cx(buttonClass(), "rounded-l-none border-l border-white/25 !px-3")}
+            onClick={() => setMenu((o) => !o)}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-4"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+          <Popover anchor={chevron} open={menu} onClose={() => setMenu(false)} role="menu" aria-label="Check-out options" className="w-64 p-1">
+            <button type="button" role="menuitem" className="block w-full rounded-lg px-3 py-2.5 text-left hover:bg-hover" onClick={() => { setMenu(false); setStep("break"); }}>
+              <span className="block text-sm font-medium text-fg">Take a break</span>
+              <span className="block text-xs text-muted">Pause your hours. Come back with Resume.</span>
+            </button>
+            <button type="button" role="menuitem" className="block w-full rounded-lg px-3 py-2.5 text-left hover:bg-hover" onClick={tryCheckOut}>
+              <span className="block text-sm font-medium text-fg">Check out</span>
+              <span className="block text-xs text-muted">End your day.</span>
+            </button>
+          </Popover>
+        </div>
+      )}
       {ask && !checkedIn && (
         <div className="max-w-xs rounded-lg border border-warning/40 p-3 text-right">
           <p className="text-sm text-fg">
@@ -75,8 +164,86 @@ export function CheckInButton({ checkedIn, checkedOut, offReason, dateLabel, onL
           </div>
         </div>
       )}
-      {msg && !msg.ok && <Notice tone="danger">{msg.message}</Notice>}
+      {msg && !msg.ok && !step && <Notice tone="danger">{msg.message}</Notice>}
       {hint && <Notice className="max-w-xs text-right">{hint}</Notice>}
+
+      {step === "break" && (
+        <Dialog title="Start a break" onClose={() => setStep(null)}>
+          <p className="mt-1 text-sm text-muted">What kind of break?</p>
+          <div className="mt-4 grid gap-2">
+            {BREAK_KINDS.map((k) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setKind(k)}
+                className={cx("rounded-lg border px-4 py-2.5 text-left text-sm font-medium", kind === k ? "border-primary bg-primary-light text-fg" : "border-line-strong text-fg hover:bg-hover")}
+              >
+                {breakLabel[k]}
+              </button>
+            ))}
+          </div>
+          <p className="mt-4 text-xs text-muted">Break time is taken out of your worked hours and shown to your manager.</p>
+          {msg && !msg.ok && <Notice tone="danger" className="mt-3">{msg.message}</Notice>}
+          <div className="mt-5 flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setStep(null)}>Cancel</Button>
+            <Button disabled={pending} onClick={() => run(startBreak(kind))}>{pending ? "Starting…" : "Start break"}</Button>
+          </div>
+        </Dialog>
+      )}
+
+      {step === "short" && (
+        <Dialog title={`Check out with less than ${WORKDAY_HOURS}h of work?`} onClose={() => setStep(null)} wide>
+          <p className="mt-1 text-sm text-muted">
+            You&apos;ve worked {hm(worked)} today. Your day needs {WORKDAY_HOURS}h, so you&apos;d be {hm(short)} short.
+          </p>
+          <div className="mt-4 h-2 overflow-hidden rounded-full bg-subtle">
+            <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (worked / WORKDAY_HOURS) * 100)}%` }} />
+          </div>
+          <p className="mt-1.5 text-xs text-muted">{hm(worked)} of {WORKDAY_HOURS}h</p>
+          <p className="mt-4 text-sm text-muted">Stepping away for a bit? Add it as a break and keep your day open.</p>
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
+            <Button variant="secondary" onClick={() => setStep(null)}>Keep working</Button>
+            <Button variant="secondary" onClick={() => setStep("break")}>Add as a break</Button>
+            <Button onClick={() => setStep("leave")}>Yes, check out</Button>
+          </div>
+        </Dialog>
+      )}
+
+      {step === "leave" && (
+        <Dialog title="You're leaving early. Apply a half-day leave?" onClose={() => setStep(null)} wide>
+          <p className="mt-1 text-sm text-muted">
+            You&apos;ll be {hm(short)} short today. A half-day leave for today covers it, and your manager approves it as usual.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2" role="radiogroup" aria-label="Leave type">
+            {LEAVE_TYPES.map((t) => {
+              const days = left?.[t];
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  role="radio"
+                  aria-checked={leaveType === t}
+                  onClick={() => setLeaveType(t)}
+                  className={cx("rounded-lg border px-3 py-2 text-left text-sm", leaveType === t ? "border-primary bg-primary-light text-fg" : "border-line-strong text-fg hover:bg-hover")}
+                >
+                  <span className="block font-medium">{leaveTypeLabel[t]}</span>
+                  <span className="block text-xs text-muted">{days === undefined ? "…" : days === null ? "No limit" : `${days} left`}</span>
+                </button>
+              );
+            })}
+          </div>
+          {msg && !msg.ok && <Notice tone="danger" className="mt-3">{msg.message}</Notice>}
+          <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+            <Button variant="secondary" onClick={() => setStep(null)}>Cancel</Button>
+            <button type="button" disabled={pending} onClick={() => run(checkOut())} className="px-2 text-sm font-medium text-brand-fg underline underline-offset-4 disabled:opacity-50">
+              Check out without leave
+            </button>
+            <Button disabled={pending} onClick={() => run(checkOutWithHalfDay(leaveType))}>
+              {pending ? "Sending…" : "Apply half-day leave & check out"}
+            </Button>
+          </div>
+        </Dialog>
+      )}
     </div>
   );
 }

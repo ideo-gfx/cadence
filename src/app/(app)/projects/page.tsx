@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { Card, EmptyState, Eyebrow } from "@/components/ui";
 import { canEditProjects, createClient, getProfile, homeFor } from "@/lib/supabase/server";
+import { billingTypeLabel, type BillingType } from "@/lib/billing";
 import { AddProjectForm, ProjectRow } from "./forms";
 
 export default async function ProjectsPage() {
@@ -15,6 +16,10 @@ export default async function ProjectsPage() {
     supabase.from("profiles").select("id, full_name, email").eq("active", true).order("full_name"),
   ]);
   const projects = data ?? [];
+  // Billing terms are visible to admins, managers and leadership only.
+  const seesBilling = profile.is_admin || profile.role === "manager" || profile.role === "executive";
+  const { data: termsData } = seesBilling ? await supabase.from("project_billing").select("project_id, billing_type") : { data: null };
+  const typeOf = new Map((termsData ?? []).map((t) => [t.project_id as string, t.billing_type as BillingType]));
   const leads = (peopleData ?? []).map((p) => ({ id: p.id as string, name: (p.full_name || p.email) as string }));
 
   return (
@@ -40,7 +45,18 @@ export default async function ProjectsPage() {
             <ul className="divide-y divide-line-subtle">
               {projects.map((p) => (
                 <li key={p.id} className="p-4">
-                  <ProjectRow project={p} leads={leads} />
+                  <ProjectRow
+                    project={p}
+                    leads={leads}
+                    billing={
+                      seesBilling
+                        ? (() => {
+                            const t = typeOf.get(p.id) ?? "internal";
+                            return { billable: t !== "internal", label: billingTypeLabel[t] };
+                          })()
+                        : null
+                    }
+                  />
                 </li>
               ))}
             </ul>

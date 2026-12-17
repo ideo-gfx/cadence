@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
-import { Badge, Card, EmptyState, Eyebrow } from "@/components/ui";
+import { Badge, Card, EmptyState, Eyebrow, buttonClass } from "@/components/ui";
 import {
   OFFICE_NAME, fmtDistance, fmtTime, approvedLeaveOn, hm, isLate, kindLabel, lateByMinutes, modeLabel, workedHours,
   type AttendanceSettings, type Punch, type Regularisation,
@@ -82,6 +82,11 @@ export default async function CheckInPage({
     <AppShell
       title="Check-in"
       description={`${formatDay(today, { weekday: "long", day: "numeric", month: "long" })}. Shift ${shortTime(s.shift_start)} to ${shortTime(s.shift_end)} IST.`}
+      actions={
+        <a href="#regularise" className={buttonClass({ variant: "secondary" })}>
+          Raise regularisation
+        </a>
+      }
     >
       <Card className="mb-6 p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">

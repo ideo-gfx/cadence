@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import { approversOf, fmtDate, notify } from "@/lib/notify";
-import { isDayOff, isIsoDate, type DayStatus, type TaskStatus } from "@/lib/workday";
+import { approvedLeaveOn } from "@/lib/punches";
+import { WORKDAY_HOURS, isDayOff, isIsoDate, type DayStatus, type TaskStatus } from "@/lib/workday";
 
 export type TaskInput = {
   description: string;
@@ -52,10 +53,20 @@ export async function saveDay(input: DayInput): Promise<SaveResult> {
   if (!isIsoDate(input.date)) return { ok: false, message: "That date isn't valid." };
   if (!DAY_STATUSES.includes(input.status)) return { ok: false, message: "Pick a day status." };
 
+  const leaveOn = await approvedLeaveOn(await createClient(), me.id, input.date);
+  if (leaveOn === "full") {
+    return { ok: false, message: "You're on approved leave that day, so there's no timesheet to fill." };
+  }
+
   const rows = isDayOff(input.status) ? [] : input.tasks.filter((t) => !isBlank(t));
   const errors = validate({ ...input, tasks: rows });
   if (Object.keys(errors).length) {
     return { ok: false, message: "Fix the highlighted tasks first.", errors: remap(input.tasks, rows, errors) };
+  }
+  const halfCap = WORKDAY_HOURS / 2;
+  const logged = rows.reduce((sum, t) => sum + (Number(t.hours) || 0), 0);
+  if ((leaveOn === "half" || input.status === "half_day_leave") && logged > halfCap) {
+    return { ok: false, message: `You're on half-day leave, so you can log at most ${halfCap}h. You've logged ${logged}h.` };
   }
   if (input.submit && !isDayOff(input.status) && rows.length === 0) {
     return { ok: false, message: "Add at least one task before submitting." };

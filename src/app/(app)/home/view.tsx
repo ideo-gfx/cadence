@@ -28,7 +28,7 @@ function KpiCard({ k }: { k: Kpi }) {
   );
 }
 
-const weekTone = { success: "text-success", secondary: "text-secondary", warning: "text-warning", danger: "text-danger", neutral: "text-muted" } as const;
+const weekTone = { success: "text-success", info: "text-info", secondary: "text-secondary", warning: "text-warning", danger: "text-danger", neutral: "text-muted" } as const;
 
 function PanelHead({ title, link }: { title: string; link?: { label: string; href: string } }) {
   return (

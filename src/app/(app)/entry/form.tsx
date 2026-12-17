@@ -95,6 +95,7 @@ export function DayForm({
   const total = totalOf(tasks);
   const expected = expectedHours(status);
   const lowHours = !dayOff && total < expected;
+  const overHalf = status === "half_day_leave" && total > expected;
   const projectName = (id: string) => projects.find((p) => p.id === id)?.name;
 
   if (!editable) return <ReadOnlyDay saved={saved} projectName={projectName} managerName={managerName} />;
@@ -171,11 +172,16 @@ export function DayForm({
           <div className="flex items-baseline justify-between">
             <Eyebrow>Tasks</Eyebrow>
             <span
-              className={cx("text-sm font-medium", total === 0 ? "text-muted" : lowHours ? "text-warning" : "text-success")}
+              className={cx("text-sm font-medium", overHalf ? "text-danger" : total === 0 ? "text-muted" : lowHours ? "text-warning" : "text-success")}
             >
               {formatHours(total)} of {formatHours(expected)}{total >= expected && total > 0 ? " ✓" : ""}
             </span>
           </div>
+          {overHalf && (
+            <p role="alert" className="mt-2 text-xs font-medium text-danger">
+              You&apos;re on half-day leave, so you can log at most {formatHours(expected)}. You&apos;ve logged {formatHours(total)}, which is {formatHours(total - expected)} more. Remove the extra hours to submit.
+            </p>
+          )}
           <div className="mt-3 space-y-3">
             {groups.map((g, gi) => {
               const offset = groups.slice(0, gi).reduce((n, x) => n + x.tasks.length, 0);

@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Button, Checkbox, Input, Notice, Select, cx } from "@/components/ui";
+import Link from "next/link";
+import { Badge, Button, Checkbox, Input, Notice, Select, cx } from "@/components/ui";
 import { addProject, updateProject, type ActionState } from "./actions";
 
 function Status({ state }: { state: ActionState }) {
@@ -25,9 +26,12 @@ export type Lead = { id: string; name: string };
 export function ProjectRow({
   project,
   leads,
+  billing,
 }: {
   project: { id: string; name: string; active: boolean; lead_id: string | null };
   leads: Lead[];
+  /** Billing type label, or null when this viewer can't see billing terms. */
+  billing?: { billable: boolean; label: string } | null;
 }) {
   const [state, action, pending] = useActionState(updateProject, null);
   // Controlled on purpose: React resets uncontrolled fields to their old default
@@ -51,6 +55,11 @@ export function ProjectRow({
       <Button variant="secondary" size="sm" disabled={pending}>
         {pending ? "Saving…" : "Save"}
       </Button>
+      {billing && (
+        <Link href="/billing" title="Change billing terms on the Billing page" prefetch={false}>
+          <Badge tone={billing.billable ? "success" : "neutral"}>{billing.billable ? `Billable · ${billing.label}` : "Non-billable"}</Badge>
+        </Link>
+      )}
       <Status state={state} />
     </form>
   );

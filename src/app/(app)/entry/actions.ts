@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import { approversOf, fmtDate, notify } from "@/lib/notify";
+import { approvedLeaveOn } from "@/lib/punches";
 import { isDayOff, isIsoDate, type DayStatus, type TaskStatus } from "@/lib/workday";
 
 export type TaskInput = {
@@ -51,6 +52,10 @@ export async function saveDay(input: DayInput): Promise<SaveResult> {
   if (me.role === "executive") return { ok: false, message: "Leadership accounts don't log days." };
   if (!isIsoDate(input.date)) return { ok: false, message: "That date isn't valid." };
   if (!DAY_STATUSES.includes(input.status)) return { ok: false, message: "Pick a day status." };
+
+  if ((await approvedLeaveOn(await createClient(), me.id, input.date)) === "full") {
+    return { ok: false, message: "You're on approved leave that day, so there's no timesheet to fill." };
+  }
 
   const rows = isDayOff(input.status) ? [] : input.tasks.filter((t) => !isBlank(t));
   const errors = validate({ ...input, tasks: rows });

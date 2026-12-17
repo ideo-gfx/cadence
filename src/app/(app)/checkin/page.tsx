@@ -123,6 +123,8 @@ export default async function CheckInPage({
                   <dt className="text-xs text-muted">{mine.check_out_at ? "Worked" : "Worked so far"}</dt>
                   <dd className="mt-1 text-fg">
                     {hm(workedHours(mine))}
+                    {mine.on_break_since && !mine.check_out_at && <span className="block text-xs text-muted">On a break since {fmtTime(mine.on_break_since)}</span>}
+                    {(mine.break_minutes ?? 0) > 0 && <span className="block text-xs text-muted">Breaks {hm((mine.break_minutes ?? 0) / 60)}</span>}
                     {mine.check_out_at && <span className="block text-xs text-muted">Out {fmtTime(mine.check_out_at)}</span>}
                   </dd>
                 </div>
@@ -140,7 +142,7 @@ export default async function CheckInPage({
               </p>
             )}
           </div>
-          <CheckInButton checkedIn={!!mine?.check_in_at} checkedOut={!!mine?.check_out_at} offReason={offToday} onLeave={onLeave} dateLabel={formatDay(today, { weekday: "long", day: "numeric", month: "long" })} />
+          <CheckInButton checkedIn={!!mine?.check_in_at} checkedOut={!!mine?.check_out_at} offReason={offToday} onLeave={onLeave} punch={mine?.check_in_at ? { checkInAt: mine.check_in_at, breakMinutes: mine.break_minutes ?? 0, onBreakSince: mine.on_break_since ?? null } : undefined} dateLabel={formatDay(today, { weekday: "long", day: "numeric", month: "long" })} />
         </div>
       </Card>
 
@@ -167,7 +169,7 @@ export default async function CheckInPage({
 
       <History {...hist} today={today} s={s} />
 
-      <section className="mb-8">
+      <section id="regularise" className="mb-8">
         <h2 className="mb-1 text-md font-semibold text-fg">Request regularisation</h2>
         <p className="mb-4 text-sm text-muted">For a missed or wrong check-in or check-out. {me.manager_id ? "Your manager approves it." : "HR or an admin approves it."}</p>
         <RegulariseForm today={today} />

@@ -69,6 +69,10 @@ export async function setNotificationPref(category: string, enabled: boolean): P
   const me = await getProfile();
   if (!me) return { ok: false, message: "Your session ended. Sign in again." };
   const supabase = await createClient();
+  if (category === "chat") {
+    const { error } = await supabase.from("chat_links").update({ enabled }).eq("user_id", me.id);
+    return error ? { ok: false, message: error.message } : { ok: true, message: "Saved." };
+  }
   const { error } = await supabase
     .from("notification_prefs")
     .upsert({ user_id: me.id, category, enabled }, { onConflict: "user_id,category" });

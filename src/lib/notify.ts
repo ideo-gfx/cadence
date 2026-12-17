@@ -1,4 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { chatEnabled, sendChatMessage } from "@/lib/gchat";
+import { siteUrl } from "@/lib/email";
 
 export type NotifyCategory = "timesheet" | "leave" | "profile" | "payroll" | "attendance" | "documents" | "reminder" | "system";
 
@@ -45,9 +47,26 @@ export async function notify(userIds: (string | null | undefined)[], alert: Aler
     await db.from("notifications").insert(
       targets.map((user_id) => ({ user_id, category: alert.category, title: alert.title, body: alert.body ?? "", href: alert.href ?? null })),
     );
+    await sendToChat(db, targets, alert);
   } catch (e) {
     console.error("[notify] failed:", e);
   }
+}
+
+/** Also DMs the alert in Google Chat to people who linked the bot. Locked reminders ignore the Chat switch. */
+async function sendToChat(db: ReturnType<typeof createAdminClient>, userIds: string[], alert: Alert) {
+  if (!chatEnabled()) return;
+  const { data } = await db.from("chat_links").select("user_id, space_name, enabled").in("user_id", userIds);
+  const locked = alert.category === "reminder" || alert.category === "system";
+  const text = [`*${alert.title}*`, alert.body, alert.href ? `<${siteUrl()}${alert.href}|Open in Cadence>` : ""].filter(Boolean).join("\n");
+  await Promise.all(
+    (data ?? [])
+      .filter((l) => locked || l.enabled)
+      .map(async (l) => {
+        const err = await sendChatMessage(l.space_name as string, text);
+        if (err) console.error("[chat] send failed:", err);
+      }),
+  );
 }
 
 /** Who approves this person's timesheet and leave: their manager, and any backup approver today. */

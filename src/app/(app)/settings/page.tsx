@@ -45,6 +45,7 @@ export default async function SettingsPage() {
     .limit(10);
   // Before migration 0022 runs this returns an error and every alert shows as on.
   const { data: prefRows, error: prefError } = await supabase.from("notification_prefs").select("category, enabled").eq("user_id", me.id);
+  const { data: chatLink } = await supabase.from("chat_links").select("enabled").eq("user_id", me.id).maybeSingle();
   const off = new Set((prefRows ?? []).filter((r) => !r.enabled).map((r) => r.category as string));
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   const ready = !error;
@@ -135,6 +136,14 @@ export default async function SettingsPage() {
                 <NotificationToggle key={c.key} category={c.key} label={c.label} hint={c.hint} enabled={!off.has(c.key)} />
               ))}
             </ul>
+          )}
+          <h3 className="mt-5 text-sm font-medium text-fg">Google Chat</h3>
+          {chatLink ? (
+            <ul className="mt-1 divide-y divide-line-subtle">
+              <NotificationToggle category="chat" label="Send alerts to Google Chat" hint="Optional alerts above also arrive as a Chat message. Reminders always do." enabled={chatLink.enabled} />
+            </ul>
+          ) : (
+            <p className="mt-1 text-xs text-muted">To get reminders in Google Chat, open Chat, start a direct message with the Cadence app and say hi.</p>
           )}
           <DesktopAlerts />
           <h3 className="mt-5 text-sm font-medium text-fg">Always on</h3>

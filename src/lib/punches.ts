@@ -12,6 +12,10 @@ export type Punch = {
   distance_m: number | null;
   accuracy_m: number | null;
   place: string | null;
+  /** Migration 0030. Missing before it runs. */
+  break_minutes?: number;
+  on_break_since?: string | null;
+  break_kind?: "lunch" | "short" | "personal" | null;
   regularised: boolean;
 };
 
@@ -76,12 +80,16 @@ export const isLate = (p: Punch, s: AttendanceSettings) =>
 export const lateByMinutes = (p: Punch, s: AttendanceSettings) =>
   p.check_in_at ? Math.max(0, istMinutes(p.check_in_at) - toMinutes(s.shift_start)) : 0;
 
-/** Hours between check-in and check-out (or now, if still open). */
+/** Hours between check-in and check-out (or now, if still open), minus breaks. */
 export function workedHours(p: Punch, now = Date.now()) {
   if (!p.check_in_at) return 0;
   const end = p.check_out_at ? new Date(p.check_out_at).getTime() : now;
-  return Math.max(0, (end - new Date(p.check_in_at).getTime()) / 3_600_000);
+  const open = !p.check_out_at && p.on_break_since ? Math.max(0, now - new Date(p.on_break_since).getTime()) : 0;
+  const breaks = (p.break_minutes ?? 0) * 60_000 + open;
+  return Math.max(0, (end - new Date(p.check_in_at).getTime() - breaks) / 3_600_000);
 }
+
+export const breakLabel = { lunch: "Lunch", short: "Tea or short break", personal: "Personal or other" } as const;
 
 export const hm = (h: number) => `${Math.floor(h)}h ${String(Math.round((h % 1) * 60)).padStart(2, "0")}m`;
 

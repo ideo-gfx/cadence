@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Badge, Card, Eyebrow, Icon } from "@/components/ui";
-import { OFFICE_NAME, fmtTime, hm, modeLabel } from "@/lib/punches";
+import { OFFICE_NAME, breakLabel, fmtTime, hm, modeLabel } from "@/lib/punches";
 import type { HomeData, Kpi, Panel } from "@/lib/home";
 import { WORKDAY_HOURS } from "@/lib/workday";
 import { CheckInButton } from "../checkin/forms";
@@ -169,7 +169,9 @@ export function HomeView({ h, offToday, onLeave = false, dateLabel, hoursText, l
           {mine?.check_in_at
             ? mine.check_out_at
               ? `Checked out ${fmtTime(mine.check_out_at)} · ${hm(h.workedToday)} worked`
-              : `Checked in ${fmtTime(mine.check_in_at)} · ${hm(h.workedToday)} of ${WORKDAY_HOURS}h so far`
+              : mine.on_break_since
+                ? `On a break since ${fmtTime(mine.on_break_since)} · ${hm(h.workedToday)} worked`
+                : `Checked in ${fmtTime(mine.check_in_at)} · ${hm(h.workedToday)} of ${WORKDAY_HOURS}h so far`
             : "You haven't checked in yet"}
         </p>
         <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
@@ -179,6 +181,7 @@ export function HomeView({ h, offToday, onLeave = false, dateLabel, hoursText, l
               <Badge tone={mine.work_mode === "office" ? "success" : "secondary"}>
                 {mine.location_status === "ok" ? modeLabel[mine.work_mode] : "Location not shared"}
               </Badge>
+              {mine.on_break_since && <Badge tone="warning">{breakLabel[mine.break_kind ?? "short"]}</Badge>}
               <span>{mine.place ?? OFFICE_NAME}</span>
             </>
           ) : onLeave ? (
@@ -189,8 +192,14 @@ export function HomeView({ h, offToday, onLeave = false, dateLabel, hoursText, l
             <span>Office hours {hoursText}{lateAfter ? `, late after ${lateAfter}` : ""}.</span>
           )}
         </p>
+        {mine?.check_in_at && (
+          <p className="mt-2 text-xs text-muted">
+            If your check-in details are not accurate, please{" "}
+            <Link href="/checkin#regularise" className="font-medium text-brand-fg underline underline-offset-2">raise a regularisation request</Link>.
+          </p>
+        )}
       </div>
-      <CheckInButton checkedIn={!!mine?.check_in_at} checkedOut={!!mine?.check_out_at} offReason={offToday} onLeave={onLeave} dateLabel={dateLabel} />
+      <CheckInButton checkedIn={!!mine?.check_in_at} checkedOut={!!mine?.check_out_at} offReason={offToday} onLeave={onLeave} dateLabel={dateLabel} punch={mine?.check_in_at ? { checkInAt: mine.check_in_at, breakMinutes: mine.break_minutes ?? 0, onBreakSince: mine.on_break_since ?? null } : undefined} />
     </Card>
   );
 

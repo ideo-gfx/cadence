@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import Link from "next/link";
-import { Badge, Card, Eyebrow } from "@/components/ui";
+import { Badge, Card, Eyebrow, Notice } from "@/components/ui";
 import { DayPicker } from "@/components/DayPicker";
 import { approvedLeaveOn } from "@/lib/punches";
 import { createClient, getProfile } from "@/lib/supabase/server";
@@ -105,6 +105,7 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
 
   // Any past day can be filled in; a submitted or approved one is locked.
   const editable = day ? day.state === "draft" || day.state === "returned" : true;
+  const onFullLeave = leaveOn === "full";
 
   const saved: SavedDay | null = day && {
     status: day.status,
@@ -184,11 +185,16 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
         </Card>
       )}
 
+      {onFullLeave && (
+        <Notice tone="info" className="mb-4">
+          You're on approved leave on this day, so there is no timesheet to fill.
+        </Notice>
+      )}
       <DayForm
         key={`${date}-${day?.state ?? "new"}`}
         date={date}
         saved={saved}
-        editable={editable}
+        editable={editable && !onFullLeave}
         projects={projects}
         managerName={manager ? manager.full_name || manager.email : null}
         offReason={offReason}

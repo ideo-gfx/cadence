@@ -4,7 +4,7 @@ import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { NAV_COOKIE } from "./navCookie";
-import { Badge, Button, Icon, Logo, cx, type IconName } from "./ui";
+import { Badge, Icon, Logo, RhythmMark, cx, type IconName } from "./ui";
 
 export type NavIcon =
   | "home"
@@ -67,8 +67,6 @@ export function SideNav({
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(initiallyCollapsed);
   const pathname = usePathname();
-  // Collapsing only applies to the wide-screen rail; the phone drawer always shows labels.
-  const c = collapsed ? "lg:hidden" : "";
 
   const toggle = () => {
     const next = !collapsed;
@@ -130,31 +128,34 @@ export function SideNav({
       <aside
         id="side-nav"
         className={cx(
-          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-line-subtle bg-surface transition-[transform,width] duration-200 lg:z-10 lg:translate-x-0",
-          collapsed ? "lg:w-16" : "lg:w-60",
+          "group/nav fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-line-subtle bg-surface transition-[transform,width,box-shadow] duration-300 ease-[cubic-bezier(0.2,0,0,1)] lg:z-10 lg:translate-x-0",
+          // Collapsed: a narrow rail that glides open over the page while the pointer is on it.
+          collapsed ? "lg:w-16 lg:hover:w-60 lg:hover:shadow-xl" : "lg:w-60",
           open ? "translate-x-0 shadow-xl" : "-translate-x-full",
         )}
       >
-        <div className={cx("flex h-16 shrink-0 items-center justify-between px-5", collapsed && "lg:justify-center lg:px-0")}>
+        <div className="flex h-16 shrink-0 items-center justify-between overflow-hidden px-5 lg:px-[17px]">
           <Link
             href="/"
             title="Cadence"
             className="rounded-md text-lg outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
-            <Logo className={c} />
-            {collapsed && <Logo markOnly className="hidden lg:inline-flex" />}
+            <span className="inline-flex items-center gap-[0.4em] font-bold tracking-[-0.03em] text-fg">
+              <RhythmMark />
+              <span className={cx("whitespace-nowrap", fade(collapsed))}>Cadence</span>
+            </span>
           </Link>
           <button
             type="button"
             onClick={toggle}
-            aria-label="Collapse menu"
-            title="Collapse menu (Ctrl+B)"
+            aria-label={collapsed ? "Keep menu open" : "Collapse menu"}
+            title={collapsed ? "Keep menu open (Ctrl+B)" : "Collapse menu (Ctrl+B)"}
             className={cx(
-              "-mr-2 hidden size-8 place-items-center rounded-lg text-muted outline-none hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus",
-              !collapsed && "lg:grid",
+              "-mr-2 hidden size-8 shrink-0 place-items-center rounded-lg text-muted outline-none hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus lg:grid",
+              collapsed && "lg:pointer-events-none lg:opacity-0 lg:transition-opacity lg:group-hover/nav:pointer-events-auto lg:group-hover/nav:opacity-100 lg:group-hover/nav:delay-150",
             )}
           >
-            <Icon name="panel-left-close" />
+            <Icon name={collapsed ? "panel-left-open" : "panel-left-close"} />
           </button>
           <button
             type="button"
@@ -166,25 +167,24 @@ export function SideNav({
           </button>
         </div>
 
-        {collapsed && (
-          <div className="hidden justify-center pb-2 lg:flex">
-            <button
-              type="button"
-              onClick={toggle}
-              aria-label="Expand menu"
-              title="Expand menu (Ctrl+B)"
-              className="grid size-8 place-items-center rounded-lg text-muted outline-none hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
-            >
-              <Icon name="panel-left-open" />
-            </button>
-          </div>
-        )}
-
-        <nav aria-label="Main" className={cx("flex-1 space-y-5 overflow-y-auto overflow-x-hidden px-3 py-2", collapsed && "lg:px-2")}>
+        <nav aria-label="Main" className="flex-1 space-y-5 overflow-y-auto overflow-x-hidden px-3 py-2">
           {sections.map((s, i) => (
-            <div key={s.label ?? i} className={cx(collapsed && i > 0 && "lg:border-t lg:border-line-subtle lg:pt-4")}>
+            <div
+              key={s.label ?? i}
+              className={cx(
+                i > 0 && "border-t border-transparent transition-[padding,border-color] duration-300",
+                i > 0 && collapsed && "lg:border-line-subtle lg:pt-4 lg:group-hover/nav:border-transparent lg:group-hover/nav:pt-0",
+              )}
+            >
               {s.label && (
-                <p className={cx("mb-1 px-3 text-2xs font-semibold uppercase tracking-wide text-muted", c)}>{s.label}</p>
+                <p
+                  className={cx(
+                    "mb-1 max-h-6 overflow-hidden whitespace-nowrap px-3 text-2xs font-semibold uppercase tracking-wide text-muted transition-[opacity,max-height,margin] duration-300",
+                    collapsed && "lg:mb-0 lg:max-h-0 lg:opacity-0 lg:group-hover/nav:mb-1 lg:group-hover/nav:max-h-6 lg:group-hover/nav:opacity-100",
+                  )}
+                >
+                  {s.label}
+                </p>
               )}
               <ul className="space-y-0.5">
                 {s.items.map((item) => (
@@ -199,45 +199,49 @@ export function SideNav({
           ))}
         </nav>
 
-        <div className={cx("shrink-0 border-t border-line-subtle p-4", collapsed && "lg:px-2")}>
-          <div className={cx("flex items-center gap-3", collapsed && "lg:flex-col lg:gap-2")}>
+        <div className="shrink-0 overflow-hidden border-t border-line-subtle px-3 py-3">
+          <div className="flex items-center gap-3 px-[2px] lg:px-[2px]">
             <span
               aria-hidden
-              title={collapsed ? `${account.name} · ${account.role}` : undefined}
               className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-light text-sm font-semibold text-brand-fg"
             >
               {initials(account.name)}
             </span>
-            {collapsed && (
-              <form action="/auth/signout" method="post" className="hidden lg:block">
-                <button
-                  aria-label="Sign out"
-                  title="Sign out"
-                  className="grid size-8 place-items-center rounded-lg text-muted outline-none hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus"
-                >
-                  <Icon name="log-out" />
-                </button>
-              </form>
-            )}
-            <div className={cx("min-w-0 flex-1", c)}>
+            <div className={cx("min-w-0 flex-1", fade(collapsed))}>
               <p className="truncate text-sm font-medium text-fg">{account.name}</p>
               <p className="truncate text-xs text-muted">{account.email}</p>
             </div>
           </div>
-          <div className={cx("mt-3 flex items-center justify-between gap-2", c)}>
-            <Badge tone="primary" className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap" title={account.role}>
+          <div
+            className={cx(
+              "mt-2 max-h-8 overflow-hidden px-[2px] transition-[opacity,max-height,margin] duration-300",
+              collapsed && "lg:mt-0 lg:max-h-0 lg:opacity-0 lg:group-hover/nav:mt-2 lg:group-hover/nav:max-h-8 lg:group-hover/nav:opacity-100",
+            )}
+          >
+            <Badge tone="primary" className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap" title={account.role}>
               {account.role}
             </Badge>
-            <form action="/auth/signout" method="post">
-              <Button variant="ghost" size="sm">
-                Sign out
-              </Button>
-            </form>
           </div>
+          <form action="/auth/signout" method="post" className="mt-1">
+            <button
+              aria-label="Sign out"
+              className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-fg-secondary outline-none transition-colors hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus lg:px-[10px]"
+            >
+              <Icon name="log-out" className="text-muted" />
+              <span className={cx("truncate", fade(collapsed))}>Sign out</span>
+            </button>
+          </form>
         </div>
       </aside>
     </>
   );
+}
+
+/** Labels of a collapsed rail stay in place and fade in once the rail has started to open. */
+function fade(collapsed: boolean) {
+  return collapsed
+    ? "transition-opacity duration-150 lg:opacity-0 lg:group-hover/nav:opacity-100 lg:group-hover/nav:delay-150"
+    : "";
 }
 
 function SideLink({
@@ -257,16 +261,14 @@ function SideLink({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      title={collapsed ? children : undefined}
       aria-label={collapsed ? children : undefined}
       className={cx(
-        "relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-100 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus active:scale-[0.98]",
-        collapsed && "lg:justify-center lg:px-0",
+        "relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-100 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus active:scale-[0.98] lg:px-[10px]",
         active ? "bg-primary-light text-brand-fg" : "text-fg-secondary hover:bg-hover hover:text-fg",
       )}
     >
       <Icon name={NAV_ICONS[icon]} className={active ? "text-brand-fg" : "text-muted"} />
-      <span className={cx("truncate", collapsed && "lg:hidden")}>{children}</span>
+      <span className={cx("truncate", fade(collapsed))}>{children}</span>
       <Pending collapsed={collapsed} />
     </Link>
   );
@@ -280,7 +282,7 @@ function Pending({ collapsed }: { collapsed: boolean }) {
       aria-hidden
       className={cx(
         "ml-auto size-1.5 rounded-full bg-primary transition-opacity",
-        collapsed && "lg:absolute lg:right-1 lg:top-1",
+        collapsed && "lg:absolute lg:right-1 lg:top-1 lg:group-hover/nav:static",
         pending ? "animate-pulse opacity-100" : "opacity-0",
       )}
     />

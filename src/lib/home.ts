@@ -10,7 +10,7 @@ import { addDays, formatDay, isWorkingDay, WORKDAY_HOURS } from "@/lib/workday";
 // own access (RLS), so each level only ever sees what it is allowed to.
 
 export type HomeLevel = "admin" | "leadership" | "hr" | "manager" | "employee" | "intern";
-export type Tone = "success" | "secondary" | "warning" | "neutral" | "danger";
+export type Tone = "success" | "info" | "secondary" | "warning" | "neutral" | "danger";
 
 export type Delta = { text: string; good: boolean };
 export type Kpi = { label: string; value: string; note: string; progress?: number; tone?: "ok" | "warn"; tag?: string; delta?: Delta; href: string };
@@ -127,13 +127,14 @@ export async function loadHome(supabase: SupabaseClient, me: Profile, today: str
 
   const isLeader = level !== "employee" && level !== "intern";
   const none = Promise.resolve({ data: [] as unknown[] });
-  const [leaveToday, leaveWaiting, daysWaiting, regsWaiting, leaveSoon, changeReqs] = await Promise.all([
+  const [leaveToday, leaveWaiting, daysWaiting, regsWaiting, leaveSoon, changeReqs, myWeekLeave] = await Promise.all([
     isLeader ? supabase.from("leave_requests").select("user_id, starts_on, ends_on").eq("state", "approved").lte("starts_on", today).gte("ends_on", today) : none,
     isLeader ? supabase.from("leave_requests").select("id, user_id, starts_on, ends_on, manager_approved_at, created_at").eq("state", "pending") : none,
     isLeader ? supabase.from("days").select("user_id, work_date").eq("state", "submitted") : none,
     isLeader ? supabase.from("attendance_regularisations").select("user_id, work_date").eq("state", "pending") : none,
     supabase.from("leave_requests").select("user_id, starts_on, ends_on").eq("state", "approved").gt("starts_on", today).lte("starts_on", ahead).order("starts_on"),
     level === "admin" ? supabase.from("profile_change_requests").select("id").eq("state", "pending") : none,
+    supabase.from("leave_requests").select("starts_on, ends_on").eq("user_id", me.id).eq("state", "approved").lte("starts_on", addDays(weekStart, 4)).gte("ends_on", weekStart),
   ]);
   type L = { user_id: string; starts_on: string; ends_on: string };
   const inScope = (r: { user_id: string }) => scopeIds.has(r.user_id);
@@ -205,7 +206,10 @@ export async function loadHome(supabase: SupabaseClient, me: Profile, today: str
       if (rec) {
         hrs = `${round1(hoursOf(rec))}h`;
         state = rec.state === "approved" ? "Approved" : rec.state === "submitted" ? "Submitted" : rec.state === "returned" ? "Sent back" : "Draft";
-        tone = rec.state === "approved" ? "success" : rec.state === "submitted" ? "secondary" : "warning";
+        tone = rec.state === "approved" ? "success" : rec.state === "submitted" ? "info" : "warning";
+      } else if (((myWeekLeave.data ?? []) as { starts_on: string; ends_on: string }[]).some((l) => l.starts_on <= d && d <= l.ends_on)) {
+        state = "Leave";
+        tone = "danger";
       } else if (holidays.has(d) || !isWorkingDay(d)) {
         state = "Off";
       } else if (d < today) {

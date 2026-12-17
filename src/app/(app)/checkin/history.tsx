@@ -209,7 +209,7 @@ function HistoryLine({ r, today, s }: { r: HistoryRow; today: string; s: Attenda
   if (r.off) status.push(<Badge key="off">{r.off}</Badge>);
   if (leave)
     status.push(
-      <Badge key="leave" tone={leave.state === "approved" ? "secondary" : "warning"}>
+      <Badge key="leave" tone={leave.state === "approved" ? "danger" : "warning"}>
         {leave.state === "approved" ? "Leave" : "Leave waiting for approval"} · {leaveTypeLabel[leave.leave_type]}
         {leave.half_day ? " (half day)" : ""}
       </Badge>,

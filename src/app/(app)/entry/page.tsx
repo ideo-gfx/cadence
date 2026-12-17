@@ -187,7 +187,7 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
 
       {onFullLeave && (
         <Notice tone="info" className="mb-4">
-          You're on approved leave on this day, so there is no timesheet to fill.
+          You&apos;re on approved leave on this day, so there is no timesheet to fill.
         </Notice>
       )}
       <DayForm

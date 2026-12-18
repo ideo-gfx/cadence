@@ -1,6 +1,6 @@
 import { esc, siteUrl } from "./email";
 import { mailButton, mailLayout, mailRows } from "./email-template";
-import { FULL_NAME, checkInText, pipTitle, type Pip, type PipDeliverable, type PipGoal } from "./pip";
+import { FULL_NAME, checkInText, pipByline, pipTitle, type Pip, type PipDeliverable, type PipGoal } from "./pip";
 import { dateLabel } from "./pip-pdf";
 
 type Mail = { subject: string; html: string; text: string };
@@ -33,14 +33,14 @@ export function pipCreatedEmail(employee: string, manager: string, pip: Pip, goa
 }
 
 /** To the employee, manager, HR and leadership when the employee accepts. The signed PDF is attached. */
-export function pipAcceptedEmail(employeeName: string, managerName: string, pip: Pip, goals: PipGoal[], deliverables: PipDeliverable[], acceptedOn: string): Mail {
+export function pipAcceptedEmail(employeeName: string, employeeRole: string | null, manager: { full_name: string; designation?: string | null } | null, leaders: { full_name: string; designation?: string | null }[], pip: Pip, goals: PipGoal[], deliverables: PipDeliverable[], acceptedOn: string): Mail {
   const subject = `PIP accepted: ${employeeName} · ${pipTitle(pip)}`;
   const html = mailLayout({
     preheader: `${employeeName} accepted the PIP. The plan is active and the signed agreement is attached.`,
     eyebrow: "PIP & Review",
     title: "PIP accepted and on track",
-    body: `<p style="margin:0">${esc(employeeName)} accepted the ${esc(FULL_NAME)} set by ${esc(managerName)} on ${esc(acceptedOn)}. The plan is now active. The digitally signed agreement is attached as a PDF.</p>${summary(pip, goals, deliverables)}${mailButton(`${siteUrl()}/pip/${pip.id}`, "Open PIP in Cadence")}`,
+    body: `<p style="margin:0">${esc(employeeName)}${employeeRole ? ` (${esc(employeeRole)})` : ""} accepted the ${esc(FULL_NAME)} set by ${esc(pipByline(manager, leaders))} on ${esc(acceptedOn)}. The plan is now active. The digitally signed agreement is attached as a PDF.</p>${summary(pip, goals, deliverables)}${mailButton(`${siteUrl()}/pip/${pip.id}`, "Open PIP in Cadence")}`,
     footer: footer(),
   });
-  return { subject, html, text: `${employeeName} accepted the ${FULL_NAME} set by ${managerName} on ${acceptedOn}. The signed agreement is attached.\n\n${plain(pip, goals, deliverables)}\n\n${siteUrl()}/pip/${pip.id}` };
+  return { subject, html, text: `${employeeName}${employeeRole ? ` (${employeeRole})` : ""} accepted the ${FULL_NAME} set by ${pipByline(manager, leaders)} on ${acceptedOn}. The signed agreement is attached.\n\n${plain(pip, goals, deliverables)}\n\n${siteUrl()}/pip/${pip.id}` };
 }

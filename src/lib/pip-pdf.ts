@@ -1,6 +1,6 @@
 import { jsPDF } from "jspdf";
 import { IDEO_LOGO_PNG } from "./pip-logo";
-import { FULL_NAME, checkInText, pipRef, pipTitle, type Pip, type PipDeliverable, type PipGoal } from "./pip";
+import { FULL_NAME, checkInText, personLabel, pipRef, pipTitle, type Pip, type PipDeliverable, type PipGoal } from "./pip";
 
 const ist = (iso: string) =>
   new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).format(new Date(iso)) + " IST";
@@ -13,7 +13,7 @@ type Person = { full_name: string; email: string; designation?: string; employee
  * The PIP agreement as a one-page PDF with a "digitally signed" box: the employee's name and the
  * time they accepted in Cadence. No signature image. Cadence mark top left, IDEO logo top right.
  */
-export function buildPipAgreement(pip: Pip, employee: Person, manager: Person | null, goals: PipGoal[], deliverables: PipDeliverable[]): Buffer {
+export function buildPipAgreement(pip: Pip, employee: Person, manager: Person | null, leaders: Person[], goals: PipGoal[], deliverables: PipDeliverable[]): Buffer {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const W = 210, L = 18, R = W - 18;
   const text = (t: string, x: number, y: number, o: { size?: number; bold?: boolean; color?: [number, number, number]; align?: "left" | "right"; max?: number } = {}) => {
@@ -48,8 +48,9 @@ export function buildPipAgreement(pip: Pip, employee: Person, manager: Person | 
   };
   section("Parties");
   row("Plan", pipTitle(pip));
-  row("Employee", [employee.full_name, employee.designation, employee.employee_code ? `Employee ID ${employee.employee_code}` : ""].filter(Boolean).join(" · "));
-  row("Manager", manager ? manager.full_name : "—");
+  row("Employee", [personLabel(employee), employee.employee_code ? `Employee ID ${employee.employee_code}` : ""].filter(Boolean).join(" · "));
+  row("Manager", manager ? personLabel(manager) : "—");
+  if (leaders.length) row("Under the guidance of", leaders.map(personLabel).join(" and "));
   row("PIP period", `${dateLabel(pip.start_date)} to ${dateLabel(pip.end_date)} · final review ${dateLabel(pip.end_date)}`);
   row("Check-ins", checkInText(pip));
   if (pip.reason) row("Reason / focus", pip.reason);

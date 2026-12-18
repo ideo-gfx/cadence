@@ -23,6 +23,13 @@ export type Concern = {
 export const FULL_NAME = "Performance Improvement Plan (PIP)";
 /** The plan's name, or its reference when it was created before titles existed. */
 export const pipTitle = (p: { title?: string; number: number }) => p.title?.trim() || pipRef(p.number);
+/** "Akshay Ashokan Pothan (Lead of Designs)": the name, plus the job role when there is one. */
+export const personLabel = (p: { full_name: string; designation?: string | null }) => (p.designation?.trim() ? `${p.full_name} (${p.designation.trim()})` : p.full_name);
+/** "Manager (Role) under the guidance of Leader (Role)" for the agreement and emails. */
+export function pipByline(manager: { full_name: string; designation?: string | null } | null, leaders: { full_name: string; designation?: string | null }[]) {
+  const m = manager ? personLabel(manager) : "the manager";
+  return leaders.length ? `${m} under the guidance of ${leaders.map(personLabel).join(" and ")}` : m;
+}
 export const pipRef = (n: number) => `PIP-${String(n).padStart(4, "0")}`;
 
 export const statusLabel: Record<PipStatus, string> = {

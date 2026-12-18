@@ -5,6 +5,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient, getProfile, type Profile } from "@/lib/supabase/server";
 import { ACCESS_ROLES, canEditPerson, storeAccess, type AccessRole, type BaseRole } from "@/lib/people";
 import { teamToday } from "@/lib/workday";
+import { emailConfigured, isTestAccount, sendEach } from "@/lib/email";
+import { welcomeEmail } from "@/lib/welcome-email";
 
 export type ActionState = { ok: boolean; message: string } | null;
 
@@ -282,4 +284,30 @@ export async function updateHrDetails(_prev: ActionState, form: FormData): Promi
   } catch (e) {
     return { ok: false, message: (e as Error).message };
   }
+}
+
+/** Per click cap, so one send never eats the whole 100-a-day Resend allowance. */
+const WELCOME_LIMIT = 60;
+
+/** Sends the welcome email once to every active person who hasn't had it. Admins only. */
+export async function sendWelcomeEmails(): Promise<ActionState> {
+  await requireAdmin();
+  if (!emailConfigured()) return { ok: false, message: "Email is off here. The welcome email only sends on GA." };
+  const db = createAdminClient();
+  const [{ data: people }, { data: done, error }] = await Promise.all([
+    db.from("profiles").select("id, email, full_name").eq("active", true),
+    db.from("welcome_emails").select("user_id"),
+  ]);
+  if (error) return { ok: false, message: "Run migration 0032_welcome_emails.sql first." };
+  const had = new Set((done ?? []).map((d) => d.user_id as string));
+  const todo = (people ?? []).filter((p) => p.email && !had.has(p.id as string) && !isTestAccount(p.email as string));
+  if (todo.length === 0) return { ok: true, message: "Everyone has already received the welcome email." };
+  const batch = todo.slice(0, WELCOME_LIMIT);
+  const res = await sendEach(batch.map((p) => ({ to: p.email as string, ...welcomeEmail(p.full_name as string | null) })));
+  const sentSet = new Set(res.sent);
+  const rows = batch.filter((p) => sentSet.has(p.email as string)).map((p) => ({ user_id: p.id as string }));
+  if (rows.length) await db.from("welcome_emails").upsert(rows, { onConflict: "user_id" });
+  if (res.error) return { ok: false, message: `Sent ${rows.length}, then Resend stopped: ${res.error}` };
+  const left = todo.length - rows.length;
+  return { ok: true, message: `Sent to ${rows.length} ${rows.length === 1 ? "person" : "people"}.${left ? ` ${left} left: click again tomorrow.` : ""}` };
 }

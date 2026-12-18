@@ -12,6 +12,7 @@ type Del = { name: string; description: string; due: string };
 
 export function PipForm({ reports, today }: { reports: { id: string; name: string }[]; today: string }) {
   const router = useRouter();
+  const [title, setTitle] = useState("");
   const [employeeId, setEmployee] = useState(reports[0]?.id ?? "");
   const [start, setStart] = useState(today);
   const [end, setEnd] = useState("");
@@ -26,7 +27,7 @@ export function PipForm({ reports, today }: { reports: { id: string; name: strin
   async function submit(draft: boolean) {
     setBusy(true);
     setMsg(null);
-    const res = await createPip({ employeeId, startDate: start, endDate: end, checkIn, checkInDays: days, reason, goals, deliverables: dels, draft });
+    const res = await createPip({ title, employeeId, startDate: start, endDate: end, checkIn, checkInDays: days, reason, goals, deliverables: dels, draft });
     setMsg(res);
     setBusy(false);
     if (res?.ok && res.id) router.push(`/pip/${res.id}`);
@@ -35,6 +36,7 @@ export function PipForm({ reports, today }: { reports: { id: string; name: strin
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); void submit(false); }} className="grid gap-6">
+      <Field label="PIP title"><Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="For example, UX research skill plan" required /></Field>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Employee">
           <Select value={employeeId} onChange={(e) => setEmployee(e.target.value)} required>

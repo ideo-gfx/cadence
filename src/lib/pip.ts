@@ -7,7 +7,7 @@ export type ConcernKind = "medical" | "personal" | "other";
 export type ConcernStatus = "pending_manager" | "pending_leadership" | "approved" | "rejected_by_manager" | "rejected_by_leadership";
 
 export type Pip = {
-  id: string; number: number; employee_id: string; manager_id: string | null;
+  id: string; number: number; title?: string; employee_id: string; manager_id: string | null;
   start_date: string; end_date: string; check_in: CheckIn; check_in_days?: number[]; reason: string;
   status: PipStatus; accepted_at: string | null; created_at: string; updated_at: string;
 };
@@ -21,6 +21,8 @@ export type Concern = {
 };
 
 export const FULL_NAME = "Performance Improvement Plan (PIP)";
+/** The plan's name, or its reference when it was created before titles existed. */
+export const pipTitle = (p: { title?: string; number: number }) => p.title?.trim() || pipRef(p.number);
 export const pipRef = (n: number) => `PIP-${String(n).padStart(4, "0")}`;
 
 export const statusLabel: Record<PipStatus, string> = {

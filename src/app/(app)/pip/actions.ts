@@ -18,7 +18,7 @@ const fail = (e: unknown): ActionState => ({ ok: false, message: pipNotReady(e a
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 
 export type PipInput = {
-  employeeId: string; startDate: string; endDate: string; checkIn: CheckIn; checkInDays: number[]; reason: string;
+  title: string; employeeId: string; startDate: string; endDate: string; checkIn: CheckIn; checkInDays: number[]; reason: string;
   goals: string[]; deliverables: { name: string; description: string; due: string }[]; draft: boolean;
 };
 
@@ -57,6 +57,9 @@ export async function createPip(input: PipInput): Promise<ActionState> {
     if (!checkIns.includes(input.checkIn)) return { ok: false, message: "Pick how often you will check in." };
     const days = [...new Set(input.checkInDays)].filter((d) => Number.isInteger(d) && d >= 1 && d <= 5).sort();
     if (input.checkIn === "custom" && days.length === 0) return { ok: false, message: "Pick at least one weekday for the check-ins." };
+    const title = input.title.trim();
+    if (!title) return { ok: false, message: "Give the PIP a title." };
+    if (title.length > 120) return { ok: false, message: "Keep the title under 120 characters." };
     const goals = input.goals.map((g) => g.trim()).filter(Boolean);
     const dels = input.deliverables.map((d) => ({ name: d.name.trim(), description: d.description.trim(), due: d.due })).filter((d) => d.name);
     if (goals.length === 0) return { ok: false, message: "Add at least one goal." };
@@ -68,7 +71,7 @@ export async function createPip(input: PipInput): Promise<ActionState> {
     if (open && open.length > 0) return { ok: false, message: "That person already has a PIP that isn't completed." };
 
     const { data: row, error } = await db.from("pips").insert({
-      employee_id: emp.id, manager_id: me.id, start_date: input.startDate, end_date: input.endDate, check_in: input.checkIn,
+      title, employee_id: emp.id, manager_id: me.id, start_date: input.startDate, end_date: input.endDate, check_in: input.checkIn,
       // Only sent for custom plans, so the other options keep working before 0035 has been run.
       ...(input.checkIn === "custom" ? { check_in_days: days } : {}),
       reason: input.reason.trim(), status: input.draft ? "draft" : "awaiting_acceptance",

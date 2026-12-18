@@ -37,6 +37,7 @@ export default async function PipDetail({ params }: { params: Promise<{ id: stri
   const d = (dels ?? []) as PipDeliverable[];
   const n = (notes ?? []) as PipNote[];
   const isManager = pip.manager_id === me.id;
+  const isEmployee = pip.employee_id === me.id;
   const live = pip.status !== "draft" && pip.status !== "awaiting_acceptance";
 
   return (
@@ -59,8 +60,8 @@ export default async function PipDetail({ params }: { params: Promise<{ id: stri
             </Card>
           )}
           <Card className="p-5">
-            {isManager && live ? (
-              <StatusEditor id={id} status={pip.status} goals={g} deliverables={d} />
+            {(isManager || isEmployee) && live ? (
+              <StatusEditor id={id} status={pip.status} goals={g} deliverables={d} asEmployee={!isManager} />
             ) : (
               <div className="grid gap-5">
                 <div>

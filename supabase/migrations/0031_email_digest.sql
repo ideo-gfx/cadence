@@ -3,9 +3,8 @@ alter table public.notification_prefs drop constraint if exists notification_pre
 alter table public.notification_prefs add constraint notification_prefs_category_check
   check (category in ('timesheet','leave','profile','payroll','attendance','documents','email_digest'));
 
+-- report_runs.kind: no check, so every job kind (digest_people, chat reminders, offboard...) can be stamped.
 alter table public.report_runs drop constraint if exists report_runs_kind_check;
-alter table public.report_runs add constraint report_runs_kind_check
-  check (kind in ('report','reminder_people','reminder_managers','digest_people'));
 
 grant select, insert, update, delete on public.notification_prefs to authenticated;
 grant all on public.notification_prefs, public.report_runs to service_role;

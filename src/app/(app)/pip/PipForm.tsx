@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, DateField, Field, Input, Notice, Select } from "@/components/ui";
-import { checkInLabel, checkIns, type CheckIn } from "@/lib/pip";
+import { WEEKDAYS, checkInLabel, checkIns, type CheckIn } from "@/lib/pip";
 import { createPip, type ActionState } from "./actions";
 
 const area =
@@ -16,6 +16,7 @@ export function PipForm({ reports, today }: { reports: { id: string; name: strin
   const [start, setStart] = useState(today);
   const [end, setEnd] = useState("");
   const [checkIn, setCheckIn] = useState<CheckIn>("weekly");
+  const [days, setDays] = useState<number[]>([1, 3, 5]);
   const [reason, setReason] = useState("");
   const [goals, setGoals] = useState<string[]>([""]);
   const [dels, setDels] = useState<Del[]>([{ name: "", description: "", due: "" }]);
@@ -25,7 +26,7 @@ export function PipForm({ reports, today }: { reports: { id: string; name: strin
   async function submit(draft: boolean) {
     setBusy(true);
     setMsg(null);
-    const res = await createPip({ employeeId, startDate: start, endDate: end, checkIn, reason, goals, deliverables: dels, draft });
+    const res = await createPip({ employeeId, startDate: start, endDate: end, checkIn, checkInDays: days, reason, goals, deliverables: dels, draft });
     setMsg(res);
     setBusy(false);
     if (res?.ok && res.id) router.push(`/pip/${res.id}`);
@@ -48,6 +49,23 @@ export function PipForm({ reports, today }: { reports: { id: string; name: strin
           </Select>
         </Field>
       </div>
+      {checkIn === "custom" && (
+        <div>
+          <span className="mb-1.5 block text-sm font-medium text-fg">Check-in days</span>
+          <div className="flex flex-wrap gap-2">
+            {WEEKDAYS.map(([n, label]) => {
+              const on = days.includes(n);
+              return (
+                <button key={n} type="button" aria-pressed={on} onClick={() => setDays(on ? days.filter((d) => d !== n) : [...days, n])}
+                  className={`rounded-full border px-3.5 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-focus ${on ? "border-primary bg-primary-light font-semibold text-brand-fg" : "border-line text-fg-secondary hover:bg-hover"}`}>
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1.5 text-xs text-muted">For example Mon, Wed, Fri for every alternate day. Weekends are week-offs, so only Monday to Friday.</p>
+        </div>
+      )}
       <Field label="Reason / focus area">
         <textarea className={area} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="What is this PIP about?" />
       </Field>

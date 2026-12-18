@@ -35,13 +35,23 @@ export const pipRef = (n: number) => `PIP-${String(n).padStart(4, "0")}`;
 export const statusLabel: Record<PipStatus, string> = {
   draft: "Draft", awaiting_acceptance: "Awaiting acceptance", accepted: "Accepted", on_track: "On track", at_risk: "At risk", completed: "Completed",
 };
-export const statusTone = { draft: "neutral", awaiting_acceptance: "warning", accepted: "primary", on_track: "success", at_risk: "warning", completed: "success" } as const;
+export const statusTone = { draft: "neutral", awaiting_acceptance: "warning", accepted: "info", on_track: "success", at_risk: "danger", completed: "primary" } as const;
 export const statuses = Object.keys(statusLabel) as PipStatus[];
 /** Statuses a manager can set by hand once the plan is live. */
 export const managerStatuses: PipStatus[] = ["accepted", "on_track", "at_risk", "completed"];
 
 export const itemLabel: Record<ItemStatus, string> = { not_started: "Not started", in_progress: "In progress", blocked: "Blocked", done: "Done" };
-export const itemTone = { not_started: "neutral", in_progress: "warning", blocked: "danger", done: "success" } as const;
+export const itemTone = { not_started: "neutral", in_progress: "info", blocked: "danger", done: "success" } as const;
+
+/** Tinted box and dot colours for the status dropdowns. */
+export const toneBox = {
+  neutral: { box: "bg-subtle text-fg-secondary", text: "text-muted" },
+  info: { box: "bg-info/15 text-info", text: "text-info" },
+  success: { box: "bg-success/12 text-success", text: "text-success" },
+  warning: { box: "bg-warning/15 text-warning", text: "text-warning" },
+  danger: { box: "bg-danger/12 text-danger", text: "text-danger" },
+  primary: { box: "bg-primary-light text-brand-fg", text: "text-brand-fg" },
+} as const;
 export const itemStatuses = Object.keys(itemLabel) as ItemStatus[];
 
 export const checkInLabel: Record<CheckIn, string> = { weekly: "Weekly, Fridays", fortnightly: "Every two weeks", monthly: "Monthly", custom: "Custom days" };

@@ -57,3 +57,25 @@ export async function sendEach(items: { to: string; subject: string; html: strin
   }
   return { sent };
 }
+
+export type Attachment = { filename: string; content: Buffer };
+
+/**
+ * Sends one message per recipient with file attachments (Resend's batch endpoint takes none).
+ * Same rules as the other senders: GA only, test accounts skipped. Returns the addresses that went out.
+ */
+export async function sendEachWithAttachments(
+  items: { to: string; subject: string; html: string; text: string }[],
+  attachments: Attachment[],
+): Promise<{ sent: string[]; error?: string }> {
+  const list = items.filter((i) => !isTestAccount(i.to));
+  if (list.length === 0 || !emailConfigured()) return { sent: [] };
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const sent: string[] = [];
+  for (const m of list) {
+    const { error } = await resend.emails.send({ from: process.env.EMAIL_FROM!, ...m, attachments });
+    if (error) return { sent, error: error.message };
+    sent.push(m.to);
+  }
+  return { sent };
+}

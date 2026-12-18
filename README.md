@@ -82,9 +82,10 @@ Copy `.env.example` to `.env.local`, fill in the values, then `npm install && np
 
 Three Vercel Cron jobs (in `vercel.json`, times in India time) run on working days (Monday to Friday unless `NEXT_PUBLIC_WORK_DAYS` says otherwise):
 
-- **6:30 PM** `/api/cron/remind-people`: emails anyone who hasn't submitted today.
-- **8:00 PM** `/api/cron/remind-managers`: emails managers who have days waiting.
-- **9:00 PM** `/api/cron/report`: closes today's report (every approved day not yet reported, including late approvals from earlier days) and emails it to everyone with the Leadership role.
+- **9:45 AM** `/api/cron/digest-people`: one email per person with alerts they haven't opened (never payroll; opt out in Settings).
+- **7 PM** `/api/cron/remind-people`: emails anyone who hasn't submitted today (skips holidays and approved leave).
+- **9:00 PM** `/api/cron/remind-managers`: one email to each approver with timesheets, leave and regularisations waiting.
+- **10:00 PM** `/api/cron/report`: closes today's report (every approved day not yet reported, including late approvals from earlier days) and emails it to everyone with the Leadership role.
 
 Leadership and admins can read the report any time on the **Reports** screen, so it works before email is set up.
 
@@ -100,3 +101,5 @@ Without `EMAIL_ENABLED=true` the jobs still run and close each report, but skip 
 2. Squarespace > Domains > ideogfx.com > DNS > Custom records: add a CNAME for host `cadence` (and `beta.cadence`) with the target Vercel shows. Vercel issues SSL automatically.
 3. Vercel env vars: set `NEXT_PUBLIC_SITE_URL=https://cadence.ideogfx.com` for Production (and the beta address for Preview), then redeploy.
 4. Supabase > Authentication > URL Configuration: Site URL `https://cadence.ideogfx.com`; Redirect URLs keep the vercel.app ones and add `https://cadence.ideogfx.com/**` and `https://beta.cadence.ideogfx.com/**`.
+
+Email sends only on GA (Vercel Production). BA and local runs never send, whatever the env vars say. Test accounts whose username starts with "qa" never receive email.

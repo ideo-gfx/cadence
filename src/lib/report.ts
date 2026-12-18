@@ -30,7 +30,7 @@ export type LateApproval = ReportPerson & { workDate: string };
 
 export type DailyReport = {
   date: string;
-  /** True once the 9 PM run has closed this report. */
+  /** True once the 10 PM run has closed this report. */
   closed: boolean;
   teams: ReportTeam[];
   late: LateApproval[];

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { autoApproveLeave, offboardLeavers, remindClockIn, remindManagers, remindPeople, remindTimesheetChat, runDailyReport } from "@/lib/jobs";
+import { autoApproveLeave, digestPeople, offboardLeavers, remindClockIn, remindManagers, remindPeople, remindTimesheetChat, runDailyReport } from "@/lib/jobs";
 import { teamToday } from "@/lib/workday";
 
 // Called by Vercel Cron (see vercel.json). Vercel sends
@@ -11,6 +11,7 @@ const jobs = {
   "remind-managers": remindManagers,
   "remind-clockin": remindClockIn,
   "remind-timesheet-chat": remindTimesheetChat,
+  "digest-people": digestPeople,
   offboard: offboardLeavers,
   "leave-auto-approve": autoApproveLeave,
 } as const;

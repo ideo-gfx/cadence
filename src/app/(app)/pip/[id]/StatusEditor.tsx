@@ -3,11 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Notice, Select } from "@/components/ui";
-import { itemLabel, itemStatuses, managerStatuses, statusLabel, type ItemStatus, type PipDeliverable, type PipGoal, type PipStatus } from "@/lib/pip";
+import { itemLabel, itemStatuses, itemTone, managerStatuses, statusLabel, statusTone, toneBox, type ItemStatus, type PipDeliverable, type PipGoal, type PipStatus } from "@/lib/pip";
 import { updatePip, type ActionState } from "../actions";
 
 const area =
   "w-full rounded-lg border border-control-line bg-control px-3 py-2 text-sm text-fg outline-none placeholder:text-placeholder hover:border-line-interactive focus:border-focus focus:ring-3 focus:ring-focus/20";
+
+const itemColors = Object.fromEntries(itemStatuses.map((s) => [s, toneBox[itemTone[s]]]));
+const statusColors = Object.fromEntries(managerStatuses.map((s) => [s, toneBox[statusTone[s]]]));
 
 export function StatusEditor({ id, status, goals, deliverables, asEmployee = false }: { id: string; status: PipStatus; goals: PipGoal[]; deliverables: PipDeliverable[]; asEmployee?: boolean }) {
   const router = useRouter();
@@ -31,7 +34,7 @@ export function StatusEditor({ id, status, goals, deliverables, asEmployee = fal
     if (res?.ok) { setNote(""); router.refresh(); }
   }
   const itemSelect = (value: ItemStatus, set: (v: ItemStatus) => void) => (
-    <Select value={value} onChange={(e) => set(e.target.value as ItemStatus)} className="w-40">
+    <Select value={value} onChange={(e) => set(e.target.value as ItemStatus)} colors={itemColors} className="w-40">
       {itemStatuses.map((s) => <option key={s} value={s}>{itemLabel[s]}</option>)}
     </Select>
   );
@@ -40,7 +43,7 @@ export function StatusEditor({ id, status, goals, deliverables, asEmployee = fal
       {!asEmployee && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-2xs font-semibold uppercase tracking-wider text-muted">Overall status</span>
-          <Select value={overall} onChange={(e) => setOverall(e.target.value as PipStatus)} className="w-48">
+          <Select value={overall} onChange={(e) => setOverall(e.target.value as PipStatus)} colors={statusColors} className="w-48">
             {managerStatuses.map((s) => <option key={s} value={s}>{statusLabel[s]}</option>)}
           </Select>
         </div>

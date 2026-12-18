@@ -39,7 +39,7 @@ function readItems(el: HTMLSelectElement): Item[] {
  * <select>, which stays in the page (hidden) so forms, required checks and
  * onChange keep working as before.
  */
-export function Select({ className, children, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
+export function Select({ className, children, colors, ...props }: React.SelectHTMLAttributes<HTMLSelectElement> & { colors?: Record<string, { box: string; text: string }> }) {
   const native = useRef<HTMLSelectElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -166,7 +166,10 @@ export function Select({ className, children, ...props }: React.SelectHTMLAttrib
                   it.value === current && "font-medium text-brand-fg",
                 )}
               >
-                <span className="truncate">{it.text}</span>
+                <span className="flex items-center gap-2 truncate">
+                  {colors?.[it.value] && <span aria-hidden className={cx("size-2 shrink-0 rounded-full bg-current", colors[it.value].text)} />}
+                  <span className="truncate">{it.text}</span>
+                </span>
                 {it.value === current && (
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="size-4 shrink-0">
                     <path d="m5 12 5 5 9-10" />

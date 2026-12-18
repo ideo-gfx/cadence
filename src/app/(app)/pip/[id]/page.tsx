@@ -5,7 +5,7 @@ import { Badge, Card, Eyebrow, buttonClass } from "@/components/ui";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getProfile } from "@/lib/supabase/server";
 import {
-  FULL_NAME, checkInLabel, isLeadership, itemLabel, itemTone, pipNotReady, pipRef, statusLabel, statusTone,
+  FULL_NAME, checkInText, isLeadership, itemLabel, itemTone, pipNotReady, pipRef, statusLabel, statusTone,
   type Pip, type PipDeliverable, type PipGoal, type PipNote,
 } from "@/lib/pip";
 import { dateLabel } from "@/lib/pip-pdf";
@@ -90,7 +90,7 @@ export default async function PipDetail({ params }: { params: Promise<{ id: stri
           <Card className="p-5">
             <Eyebrow>Plan</Eyebrow>
             <p className="mt-2 text-sm text-fg">Manager: {name(pip.manager_id) ?? "—"}</p>
-            <p className="text-sm text-fg">Check-ins: {checkInLabel[pip.check_in]}</p>
+            <p className="text-sm text-fg">Check-ins: {checkInText(pip)}</p>
             {pip.reason && <p className="mt-2 text-sm text-fg-secondary">{pip.reason}</p>}
           </Card>
           <Card className="p-5">

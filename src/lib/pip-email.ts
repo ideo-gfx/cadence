@@ -1,6 +1,6 @@
 import { esc, siteUrl } from "./email";
 import { mailButton, mailLayout, mailRows } from "./email-template";
-import { FULL_NAME, checkInLabel, type Pip, type PipDeliverable, type PipGoal } from "./pip";
+import { FULL_NAME, checkInText, type Pip, type PipDeliverable, type PipGoal } from "./pip";
 import { dateLabel } from "./pip-pdf";
 
 type Mail = { subject: string; html: string; text: string };
@@ -12,11 +12,11 @@ const footer = () =>
 const summary = (pip: Pip, goals: PipGoal[], deliverables: PipDeliverable[]) => {
   const goalRows = mailRows(goals.map((g) => ({ title: g.text })));
   const delRows = mailRows(deliverables.map((d) => ({ title: d.name, detail: [d.description, d.due_date ? `Due ${dateLabel(d.due_date)}` : ""].filter(Boolean).join(" · ") })));
-  return `<p style="margin:14px 0 0"><b>Period:</b> ${esc(dateLabel(pip.start_date))} to ${esc(dateLabel(pip.end_date))} (final review ${esc(dateLabel(pip.end_date))})<br><b>Check-ins:</b> ${esc(checkInLabel[pip.check_in])}</p>
+  return `<p style="margin:14px 0 0"><b>Period:</b> ${esc(dateLabel(pip.start_date))} to ${esc(dateLabel(pip.end_date))} (final review ${esc(dateLabel(pip.end_date))})<br><b>Check-ins:</b> ${esc(checkInText(pip))}</p>
 <p style="margin:18px 0 0;font-weight:600">Goals</p>${goalRows}<p style="margin:18px 0 0;font-weight:600">Deliverables</p>${delRows}`;
 };
 const plain = (pip: Pip, goals: PipGoal[], deliverables: PipDeliverable[]) =>
-  [`Period: ${dateLabel(pip.start_date)} to ${dateLabel(pip.end_date)}`, `Check-ins: ${checkInLabel[pip.check_in]}`, "Goals:", ...goals.map((g) => `- ${g.text}`), "Deliverables:",
+  [`Period: ${dateLabel(pip.start_date)} to ${dateLabel(pip.end_date)}`, `Check-ins: ${checkInText(pip)}`, "Goals:", ...goals.map((g) => `- ${g.text}`), "Deliverables:",
     ...deliverables.map((d) => `- ${d.name}${d.due_date ? ` (due ${dateLabel(d.due_date)})` : ""}${d.description ? `: ${d.description}` : ""}`)].join("\n");
 
 /** To the employee when the manager creates the plan: please review and accept. */

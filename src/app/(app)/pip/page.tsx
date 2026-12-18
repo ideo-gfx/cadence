@@ -25,13 +25,13 @@ export default async function PipPage({ searchParams }: { searchParams: Promise<
   const me = await getProfile();
   if (!me) redirect("/");
   // Not for admin or leadership (leadership decides concerns on their own screen).
-  if (!hasPipSection(me)) redirect(me.role === "executive" ? "/pip/concerns" : "/home");
+  if (!hasPipSection(me)) redirect(me.role === "executive" ? "/pip/approvals" : "/home");
   const { tab } = await searchParams;
   const isManager = canCreatePip(me);
   const db = createAdminClient();
 
   const [mine, myConcerns] = await Promise.all([
-    db.from("pips").select("*").eq("employee_id", me.id).neq("status", "draft").order("created_at", { ascending: false }).limit(1),
+    db.from("pips").select("*").eq("employee_id", me.id).not("status", "in", "(draft,awaiting_leadership)").order("created_at", { ascending: false }).limit(1),
     db.from("pip_concerns").select("*").eq("employee_id", me.id).order("created_at", { ascending: false }),
   ]);
   if (mine.error && pipNotReady(mine.error)) {

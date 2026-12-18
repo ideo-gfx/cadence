@@ -5,7 +5,7 @@ import { Badge, Card, Eyebrow, buttonClass } from "@/components/ui";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getProfile } from "@/lib/supabase/server";
 import {
-  FULL_NAME, checkInText, isLeadership, itemLabel, itemTone, pipNotReady, pipRef, statusLabel, statusTone,
+  checkInText, isLeadership, pipTitle, itemLabel, itemTone, pipNotReady, pipRef, statusLabel, statusTone,
   type Pip, type PipDeliverable, type PipGoal, type PipNote,
 } from "@/lib/pip";
 import { dateLabel } from "@/lib/pip-pdf";
@@ -41,8 +41,8 @@ export default async function PipDetail({ params }: { params: Promise<{ id: stri
 
   return (
     <AppShell
-      title={`${name(pip.employee_id) ?? "Employee"} · ${pipRef(pip.number)}`}
-      description={`${FULL_NAME} · ${dateLabel(pip.start_date)} to ${dateLabel(pip.end_date)}${pip.accepted_at ? ` · accepted ${when(pip.accepted_at)}` : ""}`}
+      title={pipTitle(pip)}
+      description={`${name(pip.employee_id) ?? "Employee"} · ${pipRef(pip.number)} · ${dateLabel(pip.start_date)} to ${dateLabel(pip.end_date)}${pip.accepted_at ? ` · accepted ${when(pip.accepted_at)}` : ""}`}
       actions={
         <>
           <Badge tone={statusTone[pip.status]}>{statusLabel[pip.status]}</Badge>

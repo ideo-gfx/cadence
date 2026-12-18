@@ -150,7 +150,7 @@ export function DayForm({
       <div
         className={cx(
           "rounded-xl border p-5 shadow-meld-sm",
-          autoOff ? "border-danger/30 bg-danger/10" : "border-line-subtle bg-surface",
+          autoOff ? "border-danger/40 bg-danger/[0.16]" : "border-line-subtle bg-surface",
         )}
       >
         <div className="grid gap-4 sm:grid-cols-[minmax(0,14rem)_1fr] sm:items-end">

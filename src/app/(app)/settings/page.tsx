@@ -4,7 +4,7 @@ import { AppShell } from "@/components/AppShell";
 import { Badge, Card } from "@/components/ui";
 import { accessLabel, accessOf } from "@/lib/people";
 import { createClient, getProfile } from "@/lib/supabase/server";
-import { LOCKED_ALERTS, OPTIONAL_CATEGORIES } from "@/lib/notify";
+import { EMAIL_DIGEST, LOCKED_ALERTS, OPTIONAL_CATEGORIES } from "@/lib/notify";
 import { THEME_COOKIE, parseTheme } from "@/lib/theme";
 import { CancelRequest, DesktopAlerts, NotificationToggle, PasswordForm, ProfileForm, ThemeChoice } from "./forms";
 
@@ -127,7 +127,7 @@ export default async function SettingsPage() {
 
         <Card className="p-5">
           <h2 className="text-md font-semibold text-fg">Notifications</h2>
-          <p className="mt-1 text-sm text-fg-secondary">Choose which alerts appear in your bell.</p>
+          <p className="mt-1 text-sm text-fg-secondary">Choose which alerts appear in your bell, and whether you get the morning email digest.</p>
           {prefError ? (
             <p className="mt-3 text-sm text-fg-secondary">Notification settings will be available shortly.</p>
           ) : (
@@ -135,6 +135,7 @@ export default async function SettingsPage() {
               {OPTIONAL_CATEGORIES.map((c) => (
                 <NotificationToggle key={c.key} category={c.key} label={c.label} hint={c.hint} enabled={!off.has(c.key)} />
               ))}
+              <NotificationToggle category={EMAIL_DIGEST.key} label={EMAIL_DIGEST.label} hint={EMAIL_DIGEST.hint} enabled={!off.has(EMAIL_DIGEST.key)} />
             </ul>
           )}
           <h3 className="mt-5 text-sm font-medium text-fg">Google Chat</h3>

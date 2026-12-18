@@ -52,14 +52,14 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       <Card className="p-5">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={report.closed ? "success" : offDay ? "neutral" : "secondary"}>
-            {report.closed ? "Sent at 9 PM" : offDay ? offReason : "In progress"}
+            {report.closed ? "Sent at 10 PM" : offDay ? offReason : "In progress"}
           </Badge>
           {!report.closed && (
             <span className="text-xs text-muted">
               {offDay
                 ? "Not a working day, so no report goes out and nobody needs to submit. Anything approved now goes in the next report."
                 : date === today
-                  ? "Closes at 9 PM. This shows what's approved so far."
+                  ? "Closes at 10 PM. This shows what's approved so far."
                   : "No report went out for this day."}
             </span>
           )}

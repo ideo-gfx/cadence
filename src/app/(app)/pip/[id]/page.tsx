@@ -5,11 +5,11 @@ import { Badge, Card, Eyebrow, buttonClass } from "@/components/ui";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getProfile } from "@/lib/supabase/server";
 import {
-  checkInText, isLeadership, pipTitle, itemLabel, itemTone, pipNotReady, pipRef, statusLabel, statusTone,
+  checkInText, hiddenFromEmployee, isLeadership, pipTitle, itemLabel, itemTone, pipNotReady, pipRef, statusLabel, statusTone,
   type Pip, type PipDeliverable, type PipGoal, type PipNote,
 } from "@/lib/pip";
 import { dateLabel } from "@/lib/pip-pdf";
-import { SendDraftButton } from "../Controls";
+import { PipApproval, SendDraftButton, WithdrawButton } from "../Controls";
 import { StatusEditor } from "./StatusEditor";
 
 const when = (iso: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).format(new Date(iso));
@@ -26,6 +26,8 @@ export default async function PipDetail({ params }: { params: Promise<{ id: stri
   // Who may read it: the employee, their manager, HR and leadership (the same people the acceptance email goes to).
   const allowed = pip.employee_id === me.id || pip.manager_id === me.id || me.is_hr || isLeadership(me);
   if (!allowed) notFound();
+  // The employee only sees a plan once leadership has approved it.
+  if (pip.employee_id === me.id && pip.manager_id !== me.id && hiddenFromEmployee(pip.status)) notFound();
   const [{ data: goals }, { data: dels }, { data: notes }, { data: people }] = await Promise.all([
     db.from("pip_goals").select("*").eq("pip_id", id).order("position"),
     db.from("pip_deliverables").select("*").eq("pip_id", id).order("position"),
@@ -38,7 +40,7 @@ export default async function PipDetail({ params }: { params: Promise<{ id: stri
   const n = (notes ?? []) as PipNote[];
   const isManager = pip.manager_id === me.id;
   const isEmployee = pip.employee_id === me.id;
-  const live = pip.status !== "draft" && pip.status !== "awaiting_acceptance";
+  const live = pip.status !== "draft" && pip.status !== "awaiting_leadership" && pip.status !== "awaiting_acceptance";
 
   return (
     <AppShell
@@ -53,9 +55,21 @@ export default async function PipDetail({ params }: { params: Promise<{ id: stri
     >
       <div className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
         <div className="grid content-start gap-5">
+          {pip.status === "awaiting_leadership" && isManager && (
+            <Card className="flex flex-wrap items-center justify-between gap-3 p-5">
+              <p className="text-sm text-fg-secondary">Waiting for leadership approval. The employee can&apos;t see this plan until leadership approves it.</p>
+              <WithdrawButton id={id} />
+            </Card>
+          )}
+          {pip.status === "awaiting_leadership" && isLeadership(me) && (
+            <Card className="p-5">
+              <Eyebrow>Your decision</Eyebrow>
+              <div className="mt-3"><PipApproval id={id} /></div>
+            </Card>
+          )}
           {pip.status === "draft" && isManager && (
             <Card className="flex flex-wrap items-center justify-between gap-3 p-5">
-              <p className="text-sm text-fg-secondary">This is a draft. The employee can&apos;t see it yet.</p>
+              <p className="text-sm text-fg-secondary">This is a draft. Send it to leadership for approval; the employee sees it only after leadership approves.</p>
               <SendDraftButton id={id} />
             </Card>
           )}

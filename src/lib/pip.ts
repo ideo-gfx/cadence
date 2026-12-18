@@ -1,6 +1,6 @@
 import type { Profile } from "@/lib/supabase/server";
 
-export type PipStatus = "draft" | "awaiting_acceptance" | "accepted" | "on_track" | "at_risk" | "completed";
+export type PipStatus = "draft" | "awaiting_leadership" | "awaiting_acceptance" | "accepted" | "on_track" | "at_risk" | "completed";
 export type ItemStatus = "not_started" | "in_progress" | "blocked" | "done";
 export type CheckIn = "weekly" | "fortnightly" | "monthly" | "custom";
 export type ConcernKind = "medical" | "personal" | "other";
@@ -9,7 +9,7 @@ export type ConcernStatus = "pending_manager" | "pending_leadership" | "approved
 export type Pip = {
   id: string; number: number; title?: string; employee_id: string; manager_id: string | null;
   start_date: string; end_date: string; check_in: CheckIn; check_in_days?: number[]; reason: string;
-  status: PipStatus; accepted_at: string | null; created_at: string; updated_at: string;
+  status: PipStatus; leadership_note?: string; accepted_at: string | null; created_at: string; updated_at: string;
 };
 export type PipGoal = { id: string; pip_id: string; position: number; text: string; status: ItemStatus };
 export type PipDeliverable = { id: string; pip_id: string; position: number; name: string; description: string; due_date: string | null; status: ItemStatus };
@@ -33,9 +33,9 @@ export function pipByline(manager: { full_name: string; designation?: string | n
 export const pipRef = (n: number) => `PIP-${String(n).padStart(4, "0")}`;
 
 export const statusLabel: Record<PipStatus, string> = {
-  draft: "Draft", awaiting_acceptance: "Awaiting acceptance", accepted: "Accepted", on_track: "On track", at_risk: "At risk", completed: "Completed",
+  draft: "Draft", awaiting_leadership: "Awaiting leadership approval", awaiting_acceptance: "Awaiting acceptance", accepted: "Accepted", on_track: "On track", at_risk: "At risk", completed: "Completed",
 };
-export const statusTone = { draft: "neutral", awaiting_acceptance: "warning", accepted: "info", on_track: "success", at_risk: "danger", completed: "primary" } as const;
+export const statusTone = { draft: "neutral", awaiting_leadership: "warning", awaiting_acceptance: "warning", accepted: "info", on_track: "success", at_risk: "danger", completed: "primary" } as const;
 export const statuses = Object.keys(statusLabel) as PipStatus[];
 /** Statuses a manager can set by hand once the plan is live. */
 export const managerStatuses: PipStatus[] = ["accepted", "on_track", "at_risk", "completed"];
@@ -83,3 +83,6 @@ export const pipNotReady = (e: { message?: string } | null | undefined) =>
 
 /** A plan that has been accepted counts as live. */
 export const isLive = (s: PipStatus) => s === "accepted" || s === "on_track" || s === "at_risk";
+
+/** The employee only sees a plan once leadership has approved it. */
+export const hiddenFromEmployee = (s: PipStatus) => s === "draft" || s === "awaiting_leadership";

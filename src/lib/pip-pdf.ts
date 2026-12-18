@@ -1,6 +1,6 @@
 import { jsPDF } from "jspdf";
 import { IDEO_LOGO_PNG } from "./pip-logo";
-import { FULL_NAME, checkInLabel, pipRef, type Pip, type PipDeliverable, type PipGoal } from "./pip";
+import { FULL_NAME, checkInText, pipRef, type Pip, type PipDeliverable, type PipGoal } from "./pip";
 
 const ist = (iso: string) =>
   new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).format(new Date(iso)) + " IST";
@@ -50,7 +50,7 @@ export function buildPipAgreement(pip: Pip, employee: Person, manager: Person | 
   row("Employee", [employee.full_name, employee.designation, employee.employee_code ? `Employee ID ${employee.employee_code}` : ""].filter(Boolean).join(" · "));
   row("Manager", manager ? manager.full_name : "—");
   row("PIP period", `${dateLabel(pip.start_date)} to ${dateLabel(pip.end_date)} · final review ${dateLabel(pip.end_date)}`);
-  row("Check-ins", checkInLabel[pip.check_in]);
+  row("Check-ins", checkInText(pip));
   if (pip.reason) row("Reason / focus", pip.reason);
 
   y += 4;

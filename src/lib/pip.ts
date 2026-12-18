@@ -2,13 +2,13 @@ import type { Profile } from "@/lib/supabase/server";
 
 export type PipStatus = "draft" | "awaiting_acceptance" | "accepted" | "on_track" | "at_risk" | "completed";
 export type ItemStatus = "not_started" | "in_progress" | "blocked" | "done";
-export type CheckIn = "weekly" | "fortnightly" | "monthly";
+export type CheckIn = "weekly" | "fortnightly" | "monthly" | "custom";
 export type ConcernKind = "medical" | "personal" | "other";
 export type ConcernStatus = "pending_manager" | "pending_leadership" | "approved" | "rejected_by_manager" | "rejected_by_leadership";
 
 export type Pip = {
   id: string; number: number; employee_id: string; manager_id: string | null;
-  start_date: string; end_date: string; check_in: CheckIn; reason: string;
+  start_date: string; end_date: string; check_in: CheckIn; check_in_days?: number[]; reason: string;
   status: PipStatus; accepted_at: string | null; created_at: string; updated_at: string;
 };
 export type PipGoal = { id: string; pip_id: string; position: number; text: string; status: ItemStatus };
@@ -35,7 +35,15 @@ export const itemLabel: Record<ItemStatus, string> = { not_started: "Not started
 export const itemTone = { not_started: "neutral", in_progress: "warning", blocked: "danger", done: "success" } as const;
 export const itemStatuses = Object.keys(itemLabel) as ItemStatus[];
 
-export const checkInLabel: Record<CheckIn, string> = { weekly: "Weekly, Fridays", fortnightly: "Every two weeks", monthly: "Monthly" };
+export const checkInLabel: Record<CheckIn, string> = { weekly: "Weekly, Fridays", fortnightly: "Every two weeks", monthly: "Monthly", custom: "Custom days" };
+/** Weekdays a custom check-in can use (the weekend is a fixed week-off). ISO numbers, 1 = Monday. */
+export const WEEKDAYS = [[1, "Mon"], [2, "Tue"], [3, "Wed"], [4, "Thu"], [5, "Fri"]] as const;
+/** "Mon, Wed, Fri" for a custom plan, otherwise the plain label. */
+export function checkInText(p: { check_in: CheckIn; check_in_days?: number[] }): string {
+  if (p.check_in !== "custom") return checkInLabel[p.check_in];
+  const names = [...(p.check_in_days ?? [])].sort().map((d) => WEEKDAYS.find(([n]) => n === d)?.[1]).filter(Boolean);
+  return names.length ? `Every ${names.join(", ")}` : "Custom days";
+}
 export const checkIns = Object.keys(checkInLabel) as CheckIn[];
 
 export const concernLabel: Record<ConcernKind, string> = { medical: "Medical", personal: "Personal", other: "Other" };

@@ -8,7 +8,7 @@ import { formatDay, isWorkingDay } from "./workday";
 // Scheduled jobs. Each runs at most once per date and kind (report_runs).
 // Pass the service-role client: these read and stamp everyone's days.
 
-export type JobKind = "report" | "reminder_people" | "reminder_managers" | "digest_people" | "offboard" | "leave-auto-approve";
+export type JobKind = "report" | "reminder_people" | "reminder_managers" | "digest_people" | "offboard" | "leave-auto-approve" | "tickets-cleanup";
 export type JobResult = { kind: JobKind; date: string; status: "done" | "skipped"; detail: string };
 
 /** Claims today's run, or returns false if it already ran. */
@@ -272,4 +272,21 @@ export async function autoApproveLeave(db: SupabaseClient, today: string): Promi
     status: n ? "done" : "skipped",
     detail: n ? `Auto-approved ${n} leave request(s).` : "Nothing to auto-approve.",
   };
+}
+
+/** Deletes screenshots and videos 90 days after a ticket was resolved. The ticket and its thread stay. Safe to run more than once. */
+export async function cleanupTicketFiles(db: SupabaseClient, today: string): Promise<JobResult> {
+  const kind = "tickets-cleanup";
+  const cutoff = new Date(Date.now() - 90 * 86400000).toISOString();
+  const { data: old, error } = await db.from("tickets").select("id").eq("status", "resolved").lt("resolved_at", cutoff);
+  if (error) return skip(kind, today, /tickets/.test(error.message) ? "Run migration 0033 first." : error.message);
+  const ids = (old ?? []).map((t) => t.id as string);
+  if (ids.length === 0) return { kind, date: today, status: "done", detail: "Nothing to clean up." };
+  const { data: files } = await db.from("ticket_files").select("id, storage_path").in("ticket_id", ids);
+  const list = files ?? [];
+  if (list.length) {
+    await db.storage.from("tickets").remove(list.map((f) => f.storage_path as string));
+    await db.from("ticket_files").delete().in("id", list.map((f) => f.id as string));
+  }
+  return { kind, date: today, status: "done", detail: `Removed ${list.length} attachment(s).` };
 }

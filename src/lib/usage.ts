@@ -40,3 +40,9 @@ export const SCREEN_NAMES: Record<string, string> = {
   "/projects": "Projects",
   "/project-review": "Project review",
 };
+
+/** Who may open the Usage page: admins, leadership, and the platform owner by email. */
+export const USAGE_OWNER_EMAIL = "akshay.p@ideogfx.com";
+export function canSeeUsage(p: { is_admin: boolean; role: string; email: string }): boolean {
+  return p.is_admin || p.role === "executive" || p.email.toLowerCase() === USAGE_OWNER_EMAIL;
+}

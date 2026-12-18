@@ -5,7 +5,7 @@ import { UsageHeatmap } from "@/components/UsageHeatmap";
 import { Card, EmptyState, Eyebrow, cx } from "@/components/ui";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getProfile, homeFor } from "@/lib/supabase/server";
-import { SCREEN_NAMES, usageEnv } from "@/lib/usage";
+import { SCREEN_NAMES, canSeeUsage, usageEnv } from "@/lib/usage";
 
 type Ev = { user_id: string | null; session_id: string; kind: string; path: string; from_path: string | null; target: string | null; x_pm: number | null; y_px: number | null; desktop: boolean };
 
@@ -19,7 +19,7 @@ const tally = (items: string[]) => {
 export default async function UsagePage({ searchParams }: { searchParams: Promise<{ days?: string; env?: string; page?: string }> }) {
   const profile = await getProfile();
   if (!profile) redirect("/");
-  if (!profile.is_admin && profile.role !== "executive") redirect(homeFor[profile.role]);
+  if (!canSeeUsage(profile)) redirect(homeFor[profile.role]);
 
   const q = await searchParams;
   const days = q.days === "30" ? 30 : q.days === "1" ? 1 : 7;

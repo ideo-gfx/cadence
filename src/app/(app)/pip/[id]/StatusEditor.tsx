@@ -9,7 +9,7 @@ import { updatePip, type ActionState } from "../actions";
 const area =
   "w-full rounded-lg border border-control-line bg-control px-3 py-2 text-sm text-fg outline-none placeholder:text-placeholder hover:border-line-interactive focus:border-focus focus:ring-3 focus:ring-focus/20";
 
-export function StatusEditor({ id, status, goals, deliverables }: { id: string; status: PipStatus; goals: PipGoal[]; deliverables: PipDeliverable[] }) {
+export function StatusEditor({ id, status, goals, deliverables, asEmployee = false }: { id: string; status: PipStatus; goals: PipGoal[]; deliverables: PipDeliverable[]; asEmployee?: boolean }) {
   const router = useRouter();
   const [overall, setOverall] = useState<PipStatus>(status);
   const [g, setG] = useState(Object.fromEntries(goals.map((x) => [x.id, x.status])) as Record<string, ItemStatus>);
@@ -37,12 +37,14 @@ export function StatusEditor({ id, status, goals, deliverables }: { id: string; 
   );
   return (
     <div className="grid gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="text-2xs font-semibold uppercase tracking-wider text-muted">Overall status</span>
-        <Select value={overall} onChange={(e) => setOverall(e.target.value as PipStatus)} className="w-48">
-          {managerStatuses.map((s) => <option key={s} value={s}>{statusLabel[s]}</option>)}
-        </Select>
-      </div>
+      {!asEmployee && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-2xs font-semibold uppercase tracking-wider text-muted">Overall status</span>
+          <Select value={overall} onChange={(e) => setOverall(e.target.value as PipStatus)} className="w-48">
+            {managerStatuses.map((s) => <option key={s} value={s}>{statusLabel[s]}</option>)}
+          </Select>
+        </div>
+      )}
       <div>
         <p className="mb-2 text-2xs font-semibold uppercase tracking-wider text-muted">Goals</p>
         {goals.map((x) => (
@@ -62,9 +64,9 @@ export function StatusEditor({ id, status, goals, deliverables }: { id: string; 
           ))}
         </div>
       )}
-      <textarea className={area} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a check-in note (the employee can see it)" />
+      <textarea className={area} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={asEmployee ? "Add a progress note (your manager can see it)" : "Add a check-in note (the employee can see it)"} />
       {msg && <Notice tone={msg.ok ? "success" : "danger"}>{msg.message}</Notice>}
-      <div><Button disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Save update"}</Button></div>
+      <div><Button disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : asEmployee ? "Save my progress" : "Save update"}</Button></div>
     </div>
   );
 }

@@ -25,6 +25,7 @@ export function AppHeader({ profile, collapsed = false }: { profile: Profile; co
 
   const review: NavSection["items"] = [];
   if (profile.role !== "employee" || profile.is_admin) review.push({ href: "/insights", label: "Insights", icon: "insights" });
+  if (profile.is_admin || profile.role === "executive") review.push({ href: "/usage", label: "Usage", icon: "insights" });
   const hrDesk = canManageLeave(profile);
   if (!hrDesk && canSeeAttendance(profile)) review.push({ href: "/attendance", label: "Attendance", icon: "attendance" });
   if (profile.leads_projects) review.push({ href: "/project-review", label: "Project review", icon: "review" });

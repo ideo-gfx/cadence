@@ -12,6 +12,9 @@ export const OPTIONAL_CATEGORIES: { key: Exclude<NotifyCategory, "reminder" | "s
   { key: "documents", label: "Documents", hint: "Disputes, verification status, expiries." },
 ];
 
+/** The 9 AM email digest. Shown in Settings as its own switch; stored like a category. */
+export const EMAIL_DIGEST = { key: "email_digest", label: "Daily email digest", hint: "One email at 9 AM with alerts you haven't opened. Never includes payroll." };
+
 /** Fixed defaults: shown in Settings, but only a manager can change them. */
 export const LOCKED_ALERTS = [
   { label: "Login alert", hint: "Sent when you sign in." },

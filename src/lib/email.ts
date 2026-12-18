@@ -6,7 +6,9 @@ import { Resend } from "resend";
  * Otherwise sends are skipped and logged, so everything else still works.
  */
 export function emailConfigured() {
-  return process.env.EMAIL_ENABLED === "true" && !!process.env.RESEND_API_KEY && !!process.env.EMAIL_FROM;
+  // Email is for GA only: BA (Vercel preview) and local runs never send, whatever the env vars say.
+  const onGA = !process.env.VERCEL_ENV || process.env.VERCEL_ENV === "production";
+  return onGA && process.env.EMAIL_ENABLED === "true" && !!process.env.RESEND_API_KEY && !!process.env.EMAIL_FROM;
 }
 
 export type Email = { to: string[]; subject: string; html: string; text: string };

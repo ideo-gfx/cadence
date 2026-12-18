@@ -129,7 +129,7 @@ export async function acceptPip(id: string): Promise<ActionState> {
     // People who get the confirmation: employee, manager, HR and leadership (one email each, deduped).
     const [{ data: hr }, { data: lead }, { data: involved }] = await Promise.all([
       db.from("profiles").select("id, full_name, email").eq("is_hr", true).eq("active", true),
-      db.from("profiles").select("id, full_name, email").eq("role", "executive").eq("active", true),
+      db.from("profiles").select("id, full_name, email, designation").eq("role", "executive").eq("active", true),
       db.from("profiles").select("id, full_name, email, designation, employee_code").in("id", [pip.employee_id, pip.manager_id].filter(Boolean) as string[]),
     ]);
     const emp = involved?.find((p) => p.id === pip.employee_id);
@@ -137,10 +137,12 @@ export async function acceptPip(id: string): Promise<ActionState> {
     const people = [...(involved ?? []), ...(hr ?? []), ...(lead ?? [])];
     const addresses = [...new Map(people.map((p) => [(p.email as string).toLowerCase(), p.email as string])).values()];
     const acceptedOn = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).format(new Date(now)) + " IST";
+    const leaders = (lead ?? []).map((l) => ({ full_name: l.full_name as string, email: l.email as string, designation: (l.designation as string) ?? undefined }));
     if (emp) {
       const pdf = buildPipAgreement(accepted, { full_name: emp.full_name as string, email: emp.email as string, designation: (emp.designation as string) ?? undefined, employee_code: (emp.employee_code as string) ?? undefined },
-        mgr ? { full_name: mgr.full_name as string, email: mgr.email as string } : null, goals, dels);
-      const m = pipAcceptedEmail(emp.full_name as string, (mgr?.full_name as string) ?? "the manager", accepted, goals, dels, acceptedOn);
+        mgr ? { full_name: mgr.full_name as string, email: mgr.email as string, designation: (mgr.designation as string) ?? undefined } : null,
+        leaders, goals, dels);
+      const m = pipAcceptedEmail(emp.full_name as string, (emp.designation as string) ?? null, mgr ? { full_name: mgr.full_name as string, designation: (mgr.designation as string) ?? undefined } : null, leaders, accepted, goals, dels, acceptedOn);
       const res = await sendEachWithAttachments(
         addresses.map((to) => ({ to, ...m })),
         [{ filename: `PIP-Agreement-${(emp.full_name as string).replace(/[^\w]+/g, "-")}.pdf`, content: pdf }],

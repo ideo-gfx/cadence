@@ -131,10 +131,21 @@ export async function addPerson(_prev: ActionState, form: FormData): Promise<Act
     }
     const promoted = await promoteManager(admin, fields.manager_id);
 
+    // The admin chose in the pop-up whether to send the welcome email now.
+    let welcomeNote = "";
+    if (form.get("send_welcome") === "1") {
+      if (!emailConfigured()) welcomeNote = " Welcome email not sent: email is off here (it only sends on GA).";
+      else if (isTestAccount(email)) welcomeNote = " Welcome email skipped for a test account.";
+      else {
+        const r = await sendWelcomeTo(admin, [{ id: data.user.id, email, full_name: fields.full_name }]);
+        welcomeNote = r.sent ? " Welcome email sent." : ` Welcome email failed${r.error ? `: ${r.error}` : ""}. You can send it from the People page.`;
+      }
+    }
+
     revalidatePath("/people");
     return {
       ok: true,
-      message: `Added ${fields.full_name}. Share ${email} and the temporary password with them. They'll choose their own password the first time they sign in.${promotedNote(promoted)}`,
+      message: `Added ${fields.full_name}.${welcomeNote} Share ${email} and the temporary password with them. They'll choose their own password the first time they sign in.${promotedNote(promoted)}`,
     };
   } catch (e) {
     return { ok: false, message: (e as Error).message };
@@ -289,6 +300,18 @@ export async function updateHrDetails(_prev: ActionState, form: FormData): Promi
 /** Per click cap, so one send never eats the whole 100-a-day Resend allowance. */
 const WELCOME_LIMIT = 60;
 
+/** Sends the welcome email to these people and records who got it. Returns the count sent (or an error). */
+async function sendWelcomeTo(
+  db: ReturnType<typeof createAdminClient>,
+  people: { id: string; email: string; full_name: string | null }[],
+): Promise<{ sent: number; error?: string }> {
+  const res = await sendEach(people.map((p) => ({ to: p.email, ...welcomeEmail(p.full_name) })));
+  const got = new Set(res.sent);
+  const rows = people.filter((p) => got.has(p.email)).map((p) => ({ user_id: p.id }));
+  if (rows.length) await db.from("welcome_emails").upsert(rows, { onConflict: "user_id" });
+  return { sent: rows.length, error: res.error };
+}
+
 /** Sends the welcome email once to every active person who hasn't had it. Admins only. */
 export async function sendWelcomeEmails(): Promise<ActionState> {
   await requireAdmin();
@@ -303,11 +326,8 @@ export async function sendWelcomeEmails(): Promise<ActionState> {
   const todo = (people ?? []).filter((p) => p.email && !had.has(p.id as string) && !isTestAccount(p.email as string));
   if (todo.length === 0) return { ok: true, message: "Everyone has already received the welcome email." };
   const batch = todo.slice(0, WELCOME_LIMIT);
-  const res = await sendEach(batch.map((p) => ({ to: p.email as string, ...welcomeEmail(p.full_name as string | null) })));
-  const sentSet = new Set(res.sent);
-  const rows = batch.filter((p) => sentSet.has(p.email as string)).map((p) => ({ user_id: p.id as string }));
-  if (rows.length) await db.from("welcome_emails").upsert(rows, { onConflict: "user_id" });
-  if (res.error) return { ok: false, message: `Sent ${rows.length}, then Resend stopped: ${res.error}` };
-  const left = todo.length - rows.length;
-  return { ok: true, message: `Sent to ${rows.length} ${rows.length === 1 ? "person" : "people"}.${left ? ` ${left} left: click again tomorrow.` : ""}` };
+  const res = await sendWelcomeTo(db, batch.map((p) => ({ id: p.id as string, email: p.email as string, full_name: p.full_name as string | null })));
+  if (res.error) return { ok: false, message: `Sent ${res.sent}, then Resend stopped: ${res.error}` };
+  const left = todo.length - res.sent;
+  return { ok: true, message: `Sent to ${res.sent} ${res.sent === 1 ? "person" : "people"}.${left ? ` ${left} left: click again tomorrow.` : ""}` };
 }

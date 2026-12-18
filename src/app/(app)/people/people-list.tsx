@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { Badge, Button, Field, Input, Notice, Select, cx, DateField } from "@/components/ui";
 import { type AccessRole, ACCESS_ROLES, accessLabel, accessOf, statusLabel, statusOf, tenureFor, type PersonStatus } from "@/lib/people";
 import { formatDay } from "@/lib/workday";
@@ -208,6 +208,16 @@ function AddMemberForm({
   onDone: () => void;
 }) {
   const [state, action, pending] = useActionState(addPerson, null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const sendRef = useRef<HTMLInputElement>(null);
+  const [asking, setAsking] = useState(false);
+  const [name, setName] = useState("");
+  // Pressing Add member first asks whether to send the welcome email; the choice rides along as send_welcome.
+  const choose = (send: boolean) => {
+    if (sendRef.current) sendRef.current.value = send ? "1" : "0";
+    setAsking(false);
+    formRef.current?.requestSubmit();
+  };
   if (state?.ok) {
     return (
       <div className="space-y-4">
@@ -222,7 +232,33 @@ function AddMemberForm({
     );
   }
   return (
-    <form action={action} className="space-y-4">
+    <form
+      ref={formRef}
+      action={action}
+      className="space-y-4"
+      onSubmit={(e) => {
+        if (sendRef.current?.value) return; // choice made, let it through
+        e.preventDefault();
+        setName(String(new FormData(e.currentTarget).get("full_name") ?? ""));
+        setAsking(true);
+      }}
+    >
+      <input ref={sendRef} type="hidden" name="send_welcome" defaultValue="" />
+      {asking && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" onMouseDown={(e) => e.target === e.currentTarget && setAsking(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Send welcome email" className="w-full max-w-md rounded-2xl border border-line-subtle bg-surface p-6 shadow-meld-md">
+            <h3 className="text-md font-semibold text-fg">Send the welcome email?</h3>
+            <p className="mt-2 text-sm text-fg-secondary">
+              Cadence can email {name.trim() || "them"} now to introduce Cadence and Cadence Buddy. You can also skip it and send it later from the People page.
+            </p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Button type="button" onClick={() => choose(true)}>Send welcome email</Button>
+              <Button type="button" variant="secondary" onClick={() => choose(false)}>Add without email</Button>
+              <Button type="button" variant="ghost" onClick={() => setAsking(false)}>Cancel</Button>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Full name">
           <Input name="full_name" required placeholder="e.g. Priya Nair" />

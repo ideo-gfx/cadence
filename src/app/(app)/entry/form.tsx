@@ -116,6 +116,8 @@ export function DayForm({
     );
 
   const workingOnOff = !!offReason && !dayOff;
+  // A week off or holiday left as a day off: nothing to fill or submit, it is marked on its own.
+  const autoOff = !!offReason && status === "holiday";
 
   function save(submit: boolean, dateConfirmed = false) {
     // Working on a week off or holiday: confirm the date first, for drafts and submits.
@@ -145,7 +147,12 @@ export function DayForm({
         </Card>
       )}
 
-      <Card className="p-5">
+      <div
+        className={cx(
+          "rounded-xl border p-5 shadow-meld-sm",
+          autoOff ? "border-danger/40 bg-danger/[0.16]" : "border-line-subtle bg-surface",
+        )}
+      >
         <div className="grid gap-4 sm:grid-cols-[minmax(0,14rem)_1fr] sm:items-end">
           <Field label="Day status">
             <Select value={status} onChange={(e) => setStatus(e.target.value as DayStatus)}>
@@ -157,7 +164,9 @@ export function DayForm({
             </Select>
           </Field>
           <p className="text-sm text-fg-secondary">
-            {dayOff
+            {autoOff
+              ? `${offReason}. No need to submit: it is marked as a day off automatically. If you worked on this day, change the status to Working or Work from home and fill in your timesheet.`
+              : dayOff
               ? "No tasks needed. Submit so your manager knows."
               : status === "half_day_leave"
                 ? `Log the half you worked (about ${formatHours(expected)}).`
@@ -165,7 +174,7 @@ export function DayForm({
             {!saved && suggestedStatus && status === suggestedStatus && " Filled in from your check-in and leave."}
           </p>
         </div>
-      </Card>
+      </div>
 
       {!dayOff && (
         <section>
@@ -261,6 +270,7 @@ export function DayForm({
         </section>
       )}
 
+      {!autoOff && (
       <Field label="Note for your manager (optional)">
         <textarea
           value={note}
@@ -274,9 +284,10 @@ export function DayForm({
           placeholder="Anything they should know about today"
         />
       </Field>
+      )}
 
       <div className="space-y-3">
-        {offReason && (
+        {offReason && !autoOff && (
           <Notice tone="info">
             {offReason}. {dayOff ? "Marked as a day off." : "You're working on a day off."}
           </Notice>
@@ -311,6 +322,7 @@ export function DayForm({
             </div>
           </Card>
         )}
+        {!autoOff && (
         <div className="flex flex-wrap items-center gap-3">
           <Button type="button" disabled={pending} onClick={() => save(true)}>
             {pending ? "Saving…" : managerName ? `Submit to ${managerName}` : "Submit"}
@@ -320,7 +332,8 @@ export function DayForm({
           </Button>
           {result && <Notice tone={result.ok ? "success" : "danger"}>{result.message}</Notice>}
         </div>
-        <p className="text-xs text-muted">Once submitted, the day is locked unless your manager sends it back.</p>
+        )}
+        {!autoOff && <p className="text-xs text-muted">Once submitted, the day is locked unless your manager sends it back.</p>}
       </div>
     </div>
   );

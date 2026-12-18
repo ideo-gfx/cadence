@@ -23,6 +23,7 @@ export type NavIcon =
   | "billing"
   | "documents"
   | "pip"
+  | "tickets"
   | "settings";
 
 /** Meld icon for each destination. */
@@ -36,6 +37,7 @@ const NAV_ICONS: Record<NavIcon, IconName> = {
   attendance: "calendar-check",
   review: "square-check",
   pip: "trending-up",
+  tickets: "life-buoy",
   projects: "folder-kanban",
   access: "shield-check",
   people: "user",
@@ -189,7 +191,7 @@ export function SideNav({
               <ul className="space-y-0.5">
                 {s.items.map((item) => (
                   <li key={item.href + item.label}>
-                    <SideLink href={item.href} icon={item.icon} active={pathname === item.href} collapsed={collapsed}>
+                    <SideLink href={item.href} icon={item.icon} active={pathname === item.href || (item.href === "/tickets" && pathname.startsWith("/tickets"))} collapsed={collapsed}>
                       {item.label}
                     </SideLink>
                   </li>

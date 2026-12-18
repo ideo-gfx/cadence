@@ -16,6 +16,7 @@ export type JobKind =
   | "digest_people"
   | "offboard"
   | "leave-auto-approve"
+  | "tickets-cleanup"
   | "chat_clockin"
   | "chat_timesheet";
 export type JobResult = { kind: JobKind; date: string; status: "done" | "skipped"; detail: string };
@@ -327,4 +328,21 @@ export async function remindTimesheetChat(db: SupabaseClient, today: string): Pr
   await notify(to, { category: "reminder", title: "Submit today's timesheet", body: "Log your tasks so your manager can approve them tonight.", href: "/entry" });
   await finish(db, today, kind, false, to.length);
   return { kind, date: today, status: "done", detail: `${to.length} timesheet reminder(s).` };
+}
+
+/** Deletes screenshots and videos 90 days after a ticket was resolved. The ticket and its thread stay. Safe to run more than once. */
+export async function cleanupTicketFiles(db: SupabaseClient, today: string): Promise<JobResult> {
+  const kind = "tickets-cleanup";
+  const cutoff = new Date(Date.now() - 90 * 86400000).toISOString();
+  const { data: old, error } = await db.from("tickets").select("id").eq("status", "resolved").lt("resolved_at", cutoff);
+  if (error) return skip(kind, today, /tickets/.test(error.message) ? "Run migration 0033 first." : error.message);
+  const ids = (old ?? []).map((t) => t.id as string);
+  if (ids.length === 0) return { kind, date: today, status: "done", detail: "Nothing to clean up." };
+  const { data: files } = await db.from("ticket_files").select("id, storage_path").in("ticket_id", ids);
+  const list = files ?? [];
+  if (list.length) {
+    await db.storage.from("tickets").remove(list.map((f) => f.storage_path as string));
+    await db.from("ticket_files").delete().in("id", list.map((f) => f.id as string));
+  }
+  return { kind, date: today, status: "done", detail: `Removed ${list.length} attachment(s).` };
 }

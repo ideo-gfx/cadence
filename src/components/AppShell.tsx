@@ -19,6 +19,8 @@ export function AppHeader({ profile, collapsed = false }: { profile: Profile; co
   work.push({ href: "/documents", label: "Documents", icon: "documents" });
   if (!profile.is_admin && profile.role !== "executive") work.push({ href: "/pip", label: "PIP & Review", icon: "pip" });
 
+  work.push({ href: "/tickets", label: "Raise an Issue", icon: "tickets" });
+
   const review: NavSection["items"] = [];
   if (profile.role !== "employee" || profile.is_admin) review.push({ href: "/insights", label: "Insights", icon: "insights" });
   const hrDesk = canManageLeave(profile);

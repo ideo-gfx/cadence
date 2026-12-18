@@ -13,8 +13,8 @@ export function emailConfigured() {
 
 export type Email = { to: string[]; subject: string; html: string; text: string };
 
-/** Test accounts (username starts with "qa", e.g. qa.manager@...) never get email. */
-export const isTestAccount = (address: string) => /^qa/i.test(address.trim().split("@")[0]);
+/** Test accounts (username starts with "qa": qa1, qa2, qa3, qa4...; also "aq2", as the owner listed it) never get email. */
+export const isTestAccount = (address: string) => /^(qa|aq2$)/i.test(address.trim().split("@")[0]);
 
 export async function sendEmail(input: Email): Promise<{ sent: boolean; error?: string }> {
   const email = { ...input, to: input.to.filter((a) => !isTestAccount(a)) };

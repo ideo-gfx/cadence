@@ -5,6 +5,20 @@ import { esc, siteUrl } from "./email";
 // Colours are the brand kit: #B92D63 magenta, #17151B charcoal, #6D6670 muted, #F8F6F9 surface.
 
 export const MAIL = { brand: "#b92d63", fg: "#17151b", muted: "#6d6670", line: "#e5dde5", surface: "#f8f6f9" };
+// Dark theme (the app default). Matches inline colours by value, so every helper and the report
+// switch together in clients that support prefers-color-scheme (Apple Mail, iOS, Outlook.com, Gmail app).
+const dk = { bg: "#100e13", card: "#1c1a21", fg: "#f4f1f5", muted: "#a59da9", line: "#34303a", subtle: "#27242d", brand: "#e0558a" };
+const DARK_CSS = `.logo-d{display:none}@media (prefers-color-scheme:dark){
+body,.m-bg{background:${dk.bg} !important}
+.m-card{background:${dk.card} !important;border-color:${dk.line} !important}
+.logo-l{display:none !important}.logo-d{display:block !important}
+[style*="color:#17151b"]{color:${dk.fg} !important}
+[style*="color:#6d6670"]{color:${dk.muted} !important}
+[style*="color:#b92d63"]{color:${dk.brand} !important}
+[style*="color:#dc2626"]{color:#f87171 !important}
+td[style*="background:#f8f6f9"]{background:${dk.subtle} !important}
+[style*="border-top:1px solid #e5dde5"]{border-top-color:${dk.line} !important}
+}`;
 const font = "font-family:Geist,'Segoe UI',Arial,Helvetica,sans-serif;";
 
 export function mailButton(href: string, label: string) {
@@ -46,13 +60,13 @@ type Layout = {
 
 export function mailLayout({ preheader, eyebrow, title, body, footer, width = 540 }: Layout) {
   const site = siteUrl();
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(title)}</title></head>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><style>${DARK_CSS}</style><title>${esc(title)}</title></head>
 <body style="margin:0;padding:0;background:${MAIL.surface}">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${esc(preheader)}</div>
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${MAIL.surface}"><tr><td align="center" style="padding:28px 14px">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" class="m-bg" style="background:${MAIL.surface}"><tr><td align="center" style="padding:28px 14px">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:${width}px">
-    <tr><td style="padding:0 4px 16px"><a href="${site}"><img src="${site}/email/cadence-logo.png" width="132" height="44" alt="Cadence" style="display:block;border:0;outline:none"></a></td></tr>
-    <tr><td style="background:#ffffff;border:1px solid ${MAIL.line};border-radius:14px;overflow:hidden">
+    <tr><td style="padding:0 4px 16px"><a href="${site}"><img class="logo-l" src="${site}/email/cadence-logo.png" width="132" height="44" alt="Cadence" style="display:block;border:0;outline:none"><img class="logo-d" src="${site}/email/cadence-logo-dark.png" width="132" height="44" alt="Cadence" style="display:none;border:0;outline:none"></a></td></tr>
+    <tr><td class="m-card" style="background:#ffffff;border:1px solid ${MAIL.line};border-radius:14px;overflow:hidden">
       <div style="height:4px;background:${MAIL.brand};line-height:4px;font-size:0">&nbsp;</div>
       <div style="padding:28px 28px 30px">
         ${eyebrow ? `<div style="${font}font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:${MAIL.brand}">${esc(eyebrow)}</div>` : ""}

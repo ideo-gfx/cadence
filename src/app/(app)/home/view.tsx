@@ -43,22 +43,52 @@ function PanelHead({ title, link }: { title: string; link?: { label: string; hre
   );
 }
 
+/** Colour edge, icon and button label for an attention row, from where it leads. */
+function attentionStyle(href: string, text: string) {
+  if (/budget|late check-in/i.test(text)) return { bar: "bg-danger", icon: "clock" as const, action: "Open" };
+  if (href.startsWith("/leave")) return { bar: "bg-warning", icon: "umbrella" as const, action: "Review" };
+  if (href.startsWith("/checkin")) return { bar: "bg-warning", icon: "calendar-check" as const, action: /checked in yet/.test(text) ? "Check in" : "Review" };
+  if (href.startsWith("/entry")) return { bar: "bg-primary", icon: "square-check" as const, action: "Fix" };
+  if (href.startsWith("/team") || href.startsWith("/attendance")) return { bar: "bg-primary", icon: "square-check" as const, action: "Review" };
+  return { bar: "bg-primary", icon: "users" as const, action: "Open" };
+}
+
 function PanelCard({ p }: { p: Panel }) {
   if (p.kind === "list") {
+    const shown = p.rows.slice(0, 4);
+    const more = p.rows.length - shown.length;
     return (
       <Card className="p-5">
-        <PanelHead title={p.title} link={p.link} />
-        <ul className="divide-y divide-line-subtle">
-          {p.rows.map((a) => (
-            <li key={a.text}>
-              <Link href={a.href} className="flex items-center justify-between gap-3 py-2.5 text-sm text-fg hover:text-brand-fg">
-                <span className="flex items-center gap-2"><span className="size-2 shrink-0 rounded-full bg-primary" />{a.text}</span>
-                <Icon name="arrow-right" size={16} className="text-muted" />
-              </Link>
-            </li>
-          ))}
+        <div className="flex items-center justify-between">
+          <Eyebrow>{p.title}</Eyebrow>
+          {p.rows.length > 1 && <span className="text-xs text-muted">{p.rows.length} open</span>}
+        </div>
+        <ul className="mt-3 space-y-2">
+          {shown.map((a, i) => {
+            if (/^Nothing needs you/.test(a.text)) return <li key={a.text} className="py-2 text-sm text-muted">{a.text}</li>;
+            const who = a.text.match(/^(\S+?)'s\s/)?.[1];
+            const t = attentionStyle(a.href, a.text);
+            return (
+              <li key={a.text} className="relative flex items-center gap-3 overflow-hidden rounded-lg border border-line-subtle bg-page py-2.5 pl-4 pr-3">
+                <span className={`absolute inset-y-0 left-0 w-1 ${t.bar}`} />
+                {who ? (
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-light text-xs font-semibold text-brand-fg">{who.slice(0, 2).toUpperCase()}</span>
+                ) : (
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-light text-brand-fg"><Icon name={t.icon} size={16} /></span>
+                )}
+                <p className="min-w-0 flex-1 text-sm font-medium text-fg">{a.text}</p>
+                <Link
+                  href={a.href}
+                  className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${i === 0 ? "bg-primary text-white hover:opacity-90" : "border border-control-line text-fg hover:border-line-interactive"}`}
+                >
+                  {t.action}
+                </Link>
+              </li>
+            );
+          })}
           {p.rows.length === 0 && <li className="py-2 text-sm text-muted">{p.empty}</li>}
         </ul>
+        {more > 0 && <p className="mt-3 text-xs text-muted">+{more} more</p>}
       </Card>
     );
   }

@@ -102,4 +102,4 @@ Without `EMAIL_ENABLED=true` the jobs still run and close each report, but skip 
 3. Vercel env vars: set `NEXT_PUBLIC_SITE_URL=https://cadence.ideogfx.com` for Production (and the beta address for Preview), then redeploy.
 4. Supabase > Authentication > URL Configuration: Site URL `https://cadence.ideogfx.com`; Redirect URLs keep the vercel.app ones and add `https://cadence.ideogfx.com/**` and `https://beta.cadence.ideogfx.com/**`.
 
-Email sends only on GA (Vercel Production). BA and local runs never send, whatever the env vars say.
+Email sends only on GA (Vercel Production). BA and local runs never send, whatever the env vars say. Test accounts whose username starts with "qa" never receive email.

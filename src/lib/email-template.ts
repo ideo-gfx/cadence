@@ -1,0 +1,66 @@
+import { esc, siteUrl } from "./email";
+
+// One look for every Cadence email: brand header, white card, one button, quiet footer.
+// Inline styles and tables only, so it renders the same in Gmail, Outlook and phones.
+// Colours are the brand kit: #B92D63 magenta, #17151B charcoal, #6D6670 muted, #F8F6F9 surface.
+
+export const MAIL = { brand: "#b92d63", fg: "#17151b", muted: "#6d6670", line: "#e5dde5", surface: "#f8f6f9" };
+const font = "font-family:Geist,'Segoe UI',Arial,Helvetica,sans-serif;";
+
+export function mailButton(href: string, label: string) {
+  return `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:24px 0 0"><tr><td style="background:${MAIL.brand};border-radius:8px"><a href="${href}" style="${font}display:inline-block;padding:12px 22px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none">${esc(label)}</a></td></tr></table>`;
+}
+
+/** A big number with a caption, used for counts. */
+export function mailStat(value: string, caption: string) {
+  return `<td style="padding:14px 16px;background:${MAIL.surface};border-radius:10px;width:50%"><div style="${font}font-size:28px;font-weight:700;color:${MAIL.fg};line-height:1.1">${esc(value)}</div><div style="${font}margin-top:4px;font-size:13px;color:${MAIL.muted}">${esc(caption)}</div></td>`;
+}
+
+export function mailStats(cells: string[]) {
+  const rows: string[] = [];
+  for (let i = 0; i < cells.length; i += 2) rows.push(`<tr>${cells[i]}<td style="width:12px"></td>${cells[i + 1] ?? "<td></td>"}</tr>`);
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:20px 0 0;border-collapse:separate;border-spacing:0 12px">${rows.join("")}</table>`;
+}
+
+/** Rows with a coloured dot, a title and an optional detail line. */
+export function mailRows(items: { title: string; detail?: string; tone?: "good" | "warn" | "bad" | "info" }[]) {
+  const dot = { good: "#16a34a", warn: "#d97706", bad: "#dc2626", info: MAIL.brand };
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:16px 0 0">${items
+    .map(
+      (i) => `<tr><td style="width:18px;padding:11px 0;border-top:1px solid ${MAIL.line};vertical-align:top"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${dot[i.tone ?? "info"]};margin-top:7px"></span></td><td style="${font}padding:10px 0;border-top:1px solid ${MAIL.line};font-size:15px;line-height:1.5;color:${MAIL.fg}">${esc(i.title)}${i.detail ? `<br><span style="font-size:13px;color:${MAIL.muted}">${esc(i.detail)}</span>` : ""}</td></tr>`,
+    )
+    .join("")}</table>`;
+}
+
+type Layout = {
+  /** Hidden preview line shown beside the subject in inboxes. */
+  preheader: string;
+  eyebrow?: string;
+  title: string;
+  /** Pre-built HTML for the body (use esc() on any text). */
+  body: string;
+  footer?: string;
+  /** Card width in px. Default 540. */
+  width?: number;
+};
+
+export function mailLayout({ preheader, eyebrow, title, body, footer, width = 540 }: Layout) {
+  const site = siteUrl();
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(title)}</title></head>
+<body style="margin:0;padding:0;background:${MAIL.surface}">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${esc(preheader)}</div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${MAIL.surface}"><tr><td align="center" style="padding:28px 14px">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:${width}px">
+    <tr><td style="padding:0 4px 16px"><a href="${site}"><img src="${site}/email/cadence-logo.png" width="132" height="44" alt="Cadence" style="display:block;border:0;outline:none"></a></td></tr>
+    <tr><td style="background:#ffffff;border:1px solid ${MAIL.line};border-radius:14px;overflow:hidden">
+      <div style="height:4px;background:${MAIL.brand};line-height:4px;font-size:0">&nbsp;</div>
+      <div style="padding:28px 28px 30px">
+        ${eyebrow ? `<div style="${font}font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:${MAIL.brand}">${esc(eyebrow)}</div>` : ""}
+        <h1 style="${font}margin:${eyebrow ? "8px" : "0"} 0 0;font-size:22px;line-height:1.3;font-weight:700;color:${MAIL.fg}">${esc(title)}</h1>
+        <div style="${font}margin-top:12px;font-size:15px;line-height:1.6;color:${MAIL.fg}">${body}</div>
+      </div>
+    </td></tr>
+    <tr><td style="${font}padding:16px 8px 0;font-size:12px;line-height:1.6;color:${MAIL.muted};text-align:center">${footer ?? "Sent by Cadence · The rhythm of work."}<br><a href="${site}/settings" style="color:${MAIL.muted}">Email settings</a> · <a href="${site}" style="color:${MAIL.muted}">Open Cadence</a></td></tr>
+  </table>
+</td></tr></table></body></html>`;
+}

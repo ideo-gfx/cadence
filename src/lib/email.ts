@@ -42,3 +42,18 @@ export const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL ?? "https://caden
 /** Escapes text for use inside HTML. */
 export const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** Sends a different message to each recipient (e.g. a personal greeting). Returns the addresses that went out. */
+export async function sendEach(items: { to: string; subject: string; html: string; text: string }[]): Promise<{ sent: string[]; error?: string }> {
+  const list = items.filter((i) => !isTestAccount(i.to));
+  if (list.length === 0 || !emailConfigured()) return { sent: [] };
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const sent: string[] = [];
+  for (let i = 0; i < list.length; i += 100) {
+    const chunk = list.slice(i, i + 100);
+    const { error } = await resend.batch.send(chunk.map((m) => ({ from: process.env.EMAIL_FROM!, ...m })));
+    if (error) return { sent, error: error.message };
+    sent.push(...chunk.map((m) => m.to));
+  }
+  return { sent };
+}

@@ -6,12 +6,18 @@ import { Resend } from "resend";
  * Otherwise sends are skipped and logged, so everything else still works.
  */
 export function emailConfigured() {
-  return process.env.EMAIL_ENABLED === "true" && !!process.env.RESEND_API_KEY && !!process.env.EMAIL_FROM;
+  // Email is for GA only: BA (Vercel preview) and local runs never send, whatever the env vars say.
+  const onGA = !process.env.VERCEL_ENV || process.env.VERCEL_ENV === "production";
+  return onGA && process.env.EMAIL_ENABLED === "true" && !!process.env.RESEND_API_KEY && !!process.env.EMAIL_FROM;
 }
 
 export type Email = { to: string[]; subject: string; html: string; text: string };
 
-export async function sendEmail(email: Email): Promise<{ sent: boolean; error?: string }> {
+/** Test accounts (username starts with "qa": qa1, qa2, qa3, qa4...; also "aq2", as the owner listed it) never get email. */
+export const isTestAccount = (address: string) => /^(qa|aq2$)/i.test(address.trim().split("@")[0]);
+
+export async function sendEmail(input: Email): Promise<{ sent: boolean; error?: string }> {
+  const email = { ...input, to: input.to.filter((a) => !isTestAccount(a)) };
   if (email.to.length === 0) return { sent: false, error: "No recipients." };
   if (!emailConfigured()) {
     console.log(`[email off] would send "${email.subject}" to ${email.to.length} recipient(s)`);

@@ -1,4 +1,5 @@
 import { esc, siteUrl } from "./email";
+import { mailButton, mailLayout } from "./email-template";
 import type { DailyReport } from "./report";
 import { dayStatusLabel, formatDay, formatHours } from "./workday";
 
@@ -57,17 +58,14 @@ export function reportHtml(r: DailyReport) {
       )}</div>`
     : "";
 
-  return `<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;background:${C.subtle}">
-  <div style="max-width:640px;margin:0 auto;padding:24px 16px">
-    <div style="background:#fff;border:1px solid ${C.line};border-radius:12px;padding:24px">
-      <p style="${font}margin:0;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:${C.accent}">Cadence daily report</p>
-      <p style="${font}margin:4px 0 0;font-size:24px;font-weight:600;color:${C.fg}">${esc(formatDay(r.date, { weekday: "long", day: "numeric", month: "long" }))}</p>
-      <p style="${font}margin:6px 0 0;font-size:14px;color:${C.muted}">${esc(summary)}</p>
-      ${teams}
-      ${late}
-      <p style="${font}margin:28px 0 0;font-size:13px"><a href="${siteUrl()}/reports?date=${r.date}" style="color:${C.accent}">Open in Cadence</a></p>
-    </div>
-  </div></body></html>`;
+  return mailLayout({
+    preheader: summary,
+    eyebrow: "Cadence daily report",
+    title: formatDay(r.date, { weekday: "long", day: "numeric", month: "long" }),
+    width: 640,
+    body: `<p style="${font}margin:0;font-size:14px;color:${C.muted}">${esc(summary)}</p>${teams}${late}${mailButton(`${siteUrl()}/reports?date=${r.date}`, "Open in Cadence")}`,
+    footer: "Sent to leadership at 10 PM on working days.",
+  });
 }
 
 export function reportText(r: DailyReport) {

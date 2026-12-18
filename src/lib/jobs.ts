@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { esc, sendEmail, siteUrl } from "./email";
+import { mailButton, mailLayout, mailRows, mailStats, mailStat } from "./email-template";
 import { buildReport } from "./report";
 import { reportHtml, reportSubject, reportText } from "./report-email";
 import { formatDay, isWorkingDay } from "./workday";
@@ -7,7 +8,7 @@ import { formatDay, isWorkingDay } from "./workday";
 // Scheduled jobs. Each runs at most once per date and kind (report_runs).
 // Pass the service-role client: these read and stamp everyone's days.
 
-export type JobKind = "report" | "reminder_people" | "reminder_managers" | "offboard" | "leave-auto-approve";
+export type JobKind = "report" | "reminder_people" | "reminder_managers" | "digest_people" | "offboard" | "leave-auto-approve";
 export type JobResult = { kind: JobKind; date: string; status: "done" | "skipped"; detail: string };
 
 /** Claims today's run, or returns false if it already ran. */
@@ -24,7 +25,7 @@ async function finish(db: SupabaseClient, date: string, kind: JobKind, emailed: 
 
 const skip = (kind: JobKind, date: string, detail: string): JobResult => ({ kind, date, status: "skipped", detail });
 
-/** 9 PM: close today's report, then email it to leadership. */
+/** 10 PM: close today's report, then email it to leadership. */
 export async function runDailyReport(db: SupabaseClient, today: string): Promise<JobResult> {
   const kind = "report";
   if (!isWorkingDay(today)) return skip(kind, today, "Not a working day; approvals roll into the next report.");
@@ -52,81 +53,168 @@ export async function runDailyReport(db: SupabaseClient, today: string): Promise
   };
 }
 
-const button = (href: string, label: string) =>
-  `<a href="${href}" style="display:inline-block;background:#b92d63;color:#fff;text-decoration:none;border-radius:8px;padding:10px 16px;font-family:Arial,sans-serif;font-size:14px">${esc(label)}</a>`;
-
-const shell = (body: string) =>
-  `<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;padding:24px 16px;background:#f7f7f5"><div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #e5e5e0;border-radius:12px;padding:24px;font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#171717">${body}</div></body></html>`;
-
-/** 6:30 PM: nudge everyone who hasn't submitted today. */
+/** 7 PM: nudge everyone who hasn't submitted today. Skips holidays and people on approved full-day leave. */
 export async function remindPeople(db: SupabaseClient, today: string): Promise<JobResult> {
   const kind = "reminder_people";
   if (!isWorkingDay(today)) return skip(kind, today, "Not a working day.");
+  const { data: holiday } = await db.from("holidays").select("name").eq("holiday_date", today).maybeSingle();
+  if (holiday) return skip(kind, today, `Holiday (${holiday.name}).`);
   if (!(await claim(db, today, kind))) return skip(kind, today, "Already sent.");
 
-  const [{ data: people }, { data: days }] = await Promise.all([
+  const [{ data: people }, { data: days }, { data: onLeave }] = await Promise.all([
     // "*" so this still works before migration 0011 adds joining and leaving dates.
     db.from("profiles").select("*").eq("active", true).neq("role", "executive"),
     db.from("days").select("user_id, state").eq("work_date", today).in("state", ["submitted", "approved"]),
+    db
+      .from("leave_requests")
+      .select("user_id")
+      .eq("state", "approved")
+      .eq("half_day", false)
+      .lte("starts_on", today)
+      .gte("ends_on", today),
   ]);
-  const done = new Set((days ?? []).map((d) => d.user_id as string));
+  const done = new Set([...(days ?? []), ...(onLeave ?? [])].map((d) => d.user_id as string));
   const employed = (p: { joined_on?: string | null; last_working_day?: string | null }) =>
     (!p.joined_on || p.joined_on <= today) && (!p.last_working_day || p.last_working_day >= today);
   const to = (people ?? []).filter((p) => !done.has(p.id) && employed(p)).map((p) => p.email as string);
   const res = await sendEmail({
     to,
     subject: `Log your day in Cadence · ${formatDay(today)}`,
-    html: shell(
-      `<p style="margin:0 0 16px">You haven't submitted today's tasks yet. It takes a minute, and your manager approves them tonight.</p>${button(`${siteUrl()}/entry`, "Log today")}`,
-    ),
+    html: mailLayout({
+      preheader: "It takes a minute, and your manager approves tonight.",
+      eyebrow: "Timesheet reminder",
+      title: "Share today's update",
+      body: `<p style="margin:0">You haven't submitted your tasks for ${esc(formatDay(today))} yet. It takes a minute, and your manager approves them tonight.</p>${mailButton(`${siteUrl()}/entry`, "Log today")}`,
+      footer: "This reminder is on for everyone. Ask your manager if you need it changed.",
+    }),
     text: `You haven't submitted today's tasks yet. Log them here: ${siteUrl()}/entry`,
   });
   await finish(db, today, kind, res.sent, to.length);
   return { kind, date: today, status: "done", detail: `${to.length} reminder(s)${res.sent ? " sent" : " (email off)"}.` };
 }
 
-/** 8 PM: nudge managers who have days waiting for approval. */
+/** 9 PM: one digest per approver with timesheets, leave and regularisations waiting. Sent only when something is pending. */
 export async function remindManagers(db: SupabaseClient, today: string): Promise<JobResult> {
   const kind = "reminder_managers";
   if (!isWorkingDay(today)) return skip(kind, today, "Not a working day.");
   if (!(await claim(db, today, kind))) return skip(kind, today, "Already sent.");
 
-  const [{ data: waiting }, { data: profiles }, { data: backups }] = await Promise.all([
+  const [{ data: waiting }, { data: leave }, { data: regs }, { data: profiles }, { data: backups }] = await Promise.all([
     db.from("days").select("user_id").eq("state", "submitted").is("manager_approved_at", null),
+    db.from("leave_requests").select("user_id").eq("state", "pending"),
+    db.from("attendance_regularisations").select("user_id").eq("state", "pending"),
     db.from("profiles").select("id, email, manager_id, active"),
     db.from("approval_delegates").select("manager_id, delegate_id").lte("starts_on", today).gte("ends_on", today),
   ]);
   const byId = new Map((profiles ?? []).map((p) => [p.id as string, p]));
-  // A manager's backup approver gets the same nudge while the backup is active.
+  // A manager's backup approver gets the same digest while the backup is active.
   const backupOf = new Map((backups ?? []).map((b) => [b.manager_id as string, b.delegate_id as string]));
-  const countByManager = new Map<string, number>();
-  const bump = (id: string) => countByManager.set(id, (countByManager.get(id) ?? 0) + 1);
-  for (const d of waiting ?? []) {
-    const managerId = byId.get(d.user_id)?.manager_id as string | null;
-    if (!managerId) continue;
-    bump(managerId);
-    const backup = backupOf.get(managerId);
-    if (backup && backup !== d.user_id) bump(backup);
-  }
+  const counts = new Map<string, { days: number; leave: number; regs: number }>();
+  const bump = (id: string, k: "days" | "leave" | "regs") => {
+    const c = counts.get(id) ?? { days: 0, leave: 0, regs: 0 };
+    c[k]++;
+    counts.set(id, c);
+  };
+  const add = (rows: { user_id: string }[] | null, k: "days" | "leave" | "regs") => {
+    for (const d of rows ?? []) {
+      const managerId = byId.get(d.user_id)?.manager_id as string | null;
+      if (!managerId) continue;
+      bump(managerId, k);
+      const backup = backupOf.get(managerId);
+      if (backup && backup !== d.user_id) bump(backup, k);
+    }
+  };
+  add(waiting as { user_id: string }[] | null, "days");
+  add(leave as { user_id: string }[] | null, "leave");
+  add(regs as { user_id: string }[] | null, "regs");
 
   let sent = 0;
   let emailed = false;
-  for (const [managerId, n] of countByManager) {
+  for (const [managerId, c] of counts) {
     const manager = byId.get(managerId);
     if (!manager?.active) continue;
+    const total = c.days + c.leave + c.regs;
+    const cells = [
+      c.days ? mailStat(String(c.days), c.days === 1 ? "timesheet" : "timesheets") : "",
+      c.leave ? mailStat(String(c.leave), c.leave === 1 ? "leave request" : "leave requests") : "",
+      c.regs ? mailStat(String(c.regs), c.regs === 1 ? "regularisation" : "regularisations") : "",
+    ].filter(Boolean);
     const res = await sendEmail({
       to: [manager.email as string],
-      subject: `${n} day${n === 1 ? "" : "s"} waiting for your approval`,
-      html: shell(
-        `<p style="margin:0 0 16px">${n} day${n === 1 ? " is" : "s are"} waiting for your approval. The daily report goes to leadership at 9 PM.</p>${button(`${siteUrl()}/team`, "Review and approve")}`,
-      ),
-      text: `${n} day(s) waiting for your approval: ${siteUrl()}/team`,
+      subject: `${total} item${total === 1 ? "" : "s"} waiting for your approval`,
+      html: mailLayout({
+        preheader: "The daily report goes to leadership at 10 PM.",
+        eyebrow: "Needs your review",
+        title: `${total} item${total === 1 ? " is" : "s are"} waiting for you`,
+        body: `<p style="margin:0">Approve or send back before 10 PM, when the daily report goes to leadership.</p>${mailStats(cells)}${mailButton(`${siteUrl()}/team`, "Review and approve")}`,
+      }),
+      text: `${total} item(s) waiting for your approval (timesheets ${c.days}, leave ${c.leave}, regularisations ${c.regs}): ${siteUrl()}/team`,
     });
     sent++;
     emailed ||= res.sent;
   }
   await finish(db, today, kind, emailed, sent);
-  return { kind, date: today, status: "done", detail: `${sent} manager reminder(s)${emailed ? " sent" : " (email off)"}.` };
+  return { kind, date: today, status: "done", detail: `${sent} manager digest(s)${emailed ? " sent" : " (email off)"}.` };
+}
+
+const DIGEST_CATEGORIES = ["timesheet", "leave", "attendance", "profile", "documents"];
+
+/**
+ * 9:45 AM: one email per person with the alerts they haven't opened yet.
+ * Payroll alerts are never included, nothing is sent when there is nothing new,
+ * and anyone can switch the digest off in Settings.
+ */
+export async function digestPeople(db: SupabaseClient, today: string): Promise<JobResult> {
+  const kind = "digest_people";
+  if (!isWorkingDay(today)) return skip(kind, today, "Not a working day.");
+  if (!(await claim(db, today, kind))) return skip(kind, today, "Already sent.");
+
+  // Mondays also cover the weekend.
+  const since = new Date(Date.now() - (new Date(`${today}T00:00:00Z`).getUTCDay() === 1 ? 72 : 24) * 3600 * 1000).toISOString();
+  const [{ data: alerts }, { data: off }, { data: people }] = await Promise.all([
+    db
+      .from("notifications")
+      .select("user_id, title, href, created_at")
+      .in("category", DIGEST_CATEGORIES)
+      .is("read_at", null)
+      .gte("created_at", since)
+      .order("created_at", { ascending: true }),
+    db.from("notification_prefs").select("user_id").eq("category", "email_digest").eq("enabled", false),
+    db.from("profiles").select("id, email, full_name").eq("active", true),
+  ]);
+  const optedOut = new Set((off ?? []).map((r) => r.user_id as string));
+  const byUser = new Map<string, { title: string; href: string | null }[]>();
+  for (const a of alerts ?? []) {
+    const list = byUser.get(a.user_id as string) ?? [];
+    list.push({ title: a.title as string, href: a.href as string | null });
+    byUser.set(a.user_id as string, list);
+  }
+
+  let sent = 0;
+  let emailed = false;
+  for (const p of people ?? []) {
+    const items = byUser.get(p.id as string);
+    if (!items?.length || optedOut.has(p.id as string)) continue;
+    const shown = items.slice(0, 10);
+    const more = items.length - shown.length;
+    const first = ((p.full_name as string | null) ?? "").split(" ")[0];
+    const res = await sendEmail({
+      to: [p.email as string],
+      subject: `${items.length} update${items.length === 1 ? "" : "s"} in Cadence`,
+      html: mailLayout({
+        preheader: shown[0]?.title ?? "Alerts you haven't opened yet.",
+        eyebrow: "Your morning digest",
+        title: first ? `Good morning, ${first}` : "Good morning",
+        body: `<p style="margin:0">Here is what's new since yesterday.</p>${mailRows(shown.map((i) => ({ title: i.title })))}${more > 0 ? `<p style="margin:12px 0 0;color:#6d6670">and ${more} more in your bell.</p>` : ""}${mailButton(`${siteUrl()}/`, "Open Cadence")}`,
+        footer: "You can switch this digest off in Settings > Notifications.",
+      }),
+      text: `Since yesterday:\n${shown.map((i) => `- ${i.title}`).join("\n")}${more > 0 ? `\nand ${more} more.` : ""}\n${siteUrl()}/`,
+    });
+    sent++;
+    emailed ||= res.sent;
+  }
+  await finish(db, today, kind, emailed, sent);
+  return { kind, date: today, status: "done", detail: `${sent} digest(s)${emailed ? " sent" : " (email off)"}.` };
 }
 
 /**

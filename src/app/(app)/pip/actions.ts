@@ -165,7 +165,7 @@ export type PipUpdate = {
   goals: { id: string; status: ItemStatus }[]; deliverables: { id: string; status: ItemStatus }[];
 };
 
-/** The manager moves the overall status and each goal and deliverable, and can add a check-in note. */
+/** The manager moves the overall status plus each goal and deliverable; the employee moves their own goals and deliverables. Either can add a note. */
 export async function updatePip(u: PipUpdate): Promise<ActionState> {
   try {
     const me = await getProfile();
@@ -173,19 +173,26 @@ export async function updatePip(u: PipUpdate): Promise<ActionState> {
     const db = createAdminClient();
     const { pip, error } = await loadPip(db, u.id);
     if (error || !pip) return fail(error);
-    if (pip.manager_id !== me.id) return { ok: false, message: "Only the manager can update this PIP." };
+    const isManager = pip.manager_id === me.id;
+    const isEmployee = pip.employee_id === me.id;
+    if (!isManager && !isEmployee) return { ok: false, message: "Only the manager or the employee can update this PIP." };
     if (pip.status === "draft" || pip.status === "awaiting_acceptance") return { ok: false, message: "The employee hasn't accepted this PIP yet." };
-    if (!managerStatuses.includes(u.status)) return { ok: false, message: "Pick a status." };
+    // The overall status belongs to the manager; the employee only moves their own goals and deliverables.
+    if (isManager && !managerStatuses.includes(u.status)) return { ok: false, message: "Pick a status." };
     for (const x of [...u.goals, ...u.deliverables]) if (!itemStatuses.includes(x.status)) return { ok: false, message: "Bad status." };
     const now = new Date().toISOString();
-    await db.from("pips").update({ status: u.status, updated_at: now }).eq("id", u.id);
+    await db.from("pips").update(isManager ? { status: u.status, updated_at: now } : { updated_at: now }).eq("id", u.id);
     for (const g of u.goals) await db.from("pip_goals").update({ status: g.status }).eq("id", g.id).eq("pip_id", u.id);
     for (const d of u.deliverables) await db.from("pip_deliverables").update({ status: d.status }).eq("id", d.id).eq("pip_id", u.id);
     const notes: { pip_id: string; author_id: string; kind: "note" | "activity"; body: string }[] = [];
-    if (u.status !== pip.status) notes.push({ pip_id: u.id, author_id: me.id, kind: "activity", body: `Status set to ${u.status.replace("_", " ")}` });
+    if (isManager && u.status !== pip.status) notes.push({ pip_id: u.id, author_id: me.id, kind: "activity", body: `Status set to ${u.status.replace("_", " ")}` });
     if (u.note.trim()) notes.push({ pip_id: u.id, author_id: me.id, kind: "note", body: u.note.trim() });
     if (notes.length) await db.from("pip_notes").insert(notes);
-    await notify([pip.employee_id], { category: "system", title: "Your PIP was updated", body: u.note.trim() || `Status: ${u.status.replace("_", " ")}`, href: "/pip" });
+    if (isManager) {
+      await notify([pip.employee_id], { category: "system", title: "Your PIP was updated", body: u.note.trim() || `Status: ${u.status.replace("_", " ")}`, href: "/pip" });
+    } else {
+      await notify([pip.manager_id], { category: "system", title: `${me.full_name} updated their PIP progress`, body: u.note.trim() || "Goal and deliverable statuses were updated.", href: `/pip/${u.id}` });
+    }
     revalidatePath("/pip");
     revalidatePath(`/pip/${u.id}`);
     return { ok: true, message: "Saved." };

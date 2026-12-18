@@ -41,6 +41,14 @@ async function emailCreated(db: ReturnType<typeof createAdminClient>, pip: Pip, 
   await sendEach([{ to: emp.email as string, ...m }]);
 }
 
+/** Tells leadership a new plan is waiting for their approval. */
+async function askLeadership(db: ReturnType<typeof createAdminClient>, pip: Pip, byName: string) {
+  const { data: lead } = await db.from("profiles").select("id").eq("role", "executive").eq("active", true);
+  await notify((lead ?? []).map((p) => p.id as string), {
+    category: "system", title: `${byName} sent a PIP for your approval`, body: `${pip.title?.trim() || pipRef(pip.number)}: review it. The employee sees it only after you approve.`, href: `/pip/${pip.id}`,
+  });
+}
+
 async function announce(db: ReturnType<typeof createAdminClient>, pip: Pip, goals: PipGoal[], dels: PipDeliverable[]) {
   await notify([pip.employee_id], {
     category: "system", title: "Your PIP is ready to review", body: `${FULL_NAME}: review and accept it.`, href: "/pip",
@@ -74,37 +82,111 @@ export async function createPip(input: PipInput): Promise<ActionState> {
       title, employee_id: emp.id, manager_id: me.id, start_date: input.startDate, end_date: input.endDate, check_in: input.checkIn,
       // Only sent for custom plans, so the other options keep working before 0035 has been run.
       ...(input.checkIn === "custom" ? { check_in_days: days } : {}),
-      reason: input.reason.trim(), status: input.draft ? "draft" : "awaiting_acceptance",
+      reason: input.reason.trim(), status: input.draft ? "draft" : "awaiting_leadership",
     }).select("*").single();
     if (error || !row) return fail(error);
     const pip = row as Pip;
-    const { data: g } = await db.from("pip_goals").insert(goals.map((text, position) => ({ pip_id: pip.id, position, text }))).select("*");
-    const { data: d } = dels.length
-      ? await db.from("pip_deliverables").insert(dels.map((x, position) => ({ pip_id: pip.id, position, name: x.name, description: x.description, due_date: x.due || null }))).select("*")
-      : { data: [] };
-    await db.from("pip_notes").insert({ pip_id: pip.id, author_id: me.id, kind: "activity", body: input.draft ? "Draft saved" : "PIP created and sent to the employee" });
-    if (!input.draft) await announce(db, pip, (g ?? []) as PipGoal[], (d ?? []) as PipDeliverable[]);
+    await db.from("pip_goals").insert(goals.map((text, position) => ({ pip_id: pip.id, position, text })));
+    if (dels.length) await db.from("pip_deliverables").insert(dels.map((x, position) => ({ pip_id: pip.id, position, name: x.name, description: x.description, due_date: x.due || null })));
+    await db.from("pip_notes").insert({ pip_id: pip.id, author_id: me.id, kind: "activity", body: input.draft ? "Draft saved" : "PIP created and sent to leadership for approval" });
+    if (!input.draft) await askLeadership(db, pip, me.full_name);
     revalidatePath("/pip");
-    return { ok: true, message: input.draft ? "Draft saved." : `${pipRef(pip.number)} created. The employee has been notified.`, id: pip.id };
+    return { ok: true, message: input.draft ? "Draft saved." : `${pipRef(pip.number)} created and sent to leadership for approval. The employee sees it once leadership approves.`, id: pip.id };
   } catch (e) {
     return fail(e);
   }
 }
 
-/** Sends a saved draft to the employee. */
+/** Sends a saved draft to leadership for approval. */
 export async function sendDraft(id: string): Promise<ActionState> {
   try {
     const me = await getProfile();
     if (!me) return { ok: false, message: "Sign in again." };
     const db = createAdminClient();
-    const { pip, goals, dels, error } = await loadPip(db, id);
+    const { pip, error } = await loadPip(db, id);
     if (error || !pip) return fail(error);
     if (pip.manager_id !== me.id || pip.status !== "draft") return { ok: false, message: "This isn't a draft of yours." };
-    await db.from("pips").update({ status: "awaiting_acceptance", updated_at: new Date().toISOString() }).eq("id", id);
-    await db.from("pip_notes").insert({ pip_id: id, author_id: me.id, kind: "activity", body: "PIP sent to the employee" });
-    await announce(db, { ...pip, status: "awaiting_acceptance" }, goals, dels);
+    await db.from("pips").update({ status: "awaiting_leadership", updated_at: new Date().toISOString() }).eq("id", id);
+    await db.from("pip_notes").insert({ pip_id: id, author_id: me.id, kind: "activity", body: "PIP sent to leadership for approval" });
+    await askLeadership(db, pip, me.full_name);
+    revalidatePath("/pip");
     revalidatePath(`/pip/${id}`);
-    return { ok: true, message: "Sent to the employee." };
+    return { ok: true, message: "Sent to leadership for approval." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** The manager pulls a plan back from leadership to edit or drop it. */
+export async function withdrawPip(id: string): Promise<ActionState> {
+  try {
+    const me = await getProfile();
+    if (!me) return { ok: false, message: "Sign in again." };
+    const db = createAdminClient();
+    const { pip, error } = await loadPip(db, id);
+    if (error || !pip) return fail(error);
+    if (pip.manager_id !== me.id || pip.status !== "awaiting_leadership") return { ok: false, message: "This plan isn't waiting for leadership." };
+    await db.from("pips").update({ status: "draft", updated_at: new Date().toISOString() }).eq("id", id).eq("status", "awaiting_leadership");
+    await db.from("pip_notes").insert({ pip_id: id, author_id: me.id, kind: "activity", body: "Withdrawn from leadership approval" });
+    revalidatePath("/pip");
+    revalidatePath("/pip/approvals");
+    revalidatePath(`/pip/${id}`);
+    return { ok: true, message: "Withdrawn. It is a draft again." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Leadership approves: only now does the employee see the plan, get the email and can accept. */
+export async function approvePip(id: string, note: string): Promise<ActionState> {
+  try {
+    const me = await getProfile();
+    if (!me || !isLeadership(me)) return { ok: false, message: "Only leadership can approve a PIP." };
+    const db = createAdminClient();
+    const { pip, goals, dels, error } = await loadPip(db, id);
+    if (error || !pip) return fail(error);
+    if (pip.status !== "awaiting_leadership") return { ok: false, message: "This plan isn't waiting for approval." };
+    const now = new Date().toISOString();
+    const { error: upErr } = await db.from("pips").update({
+      status: "awaiting_acceptance", leadership_id: me.id, leadership_note: note.trim(), leadership_decided_at: now, updated_at: now,
+    }).eq("id", id).eq("status", "awaiting_leadership");
+    if (upErr) return fail(upErr);
+    await db.from("pip_notes").insert([
+      { pip_id: id, author_id: me.id, kind: "activity", body: "Approved by leadership and sent to the employee" },
+      ...(note.trim() ? [{ pip_id: id, author_id: me.id, kind: "note" as const, body: note.trim() }] : []),
+    ]);
+    await announce(db, { ...pip, status: "awaiting_acceptance" }, goals, dels);
+    if (pip.manager_id) await notify([pip.manager_id], { category: "system", title: "Leadership approved your PIP", body: "The employee has been notified and can accept it now.", href: `/pip/${id}` });
+    revalidatePath("/pip");
+    revalidatePath("/pip/approvals");
+    revalidatePath(`/pip/${id}`);
+    return { ok: true, message: "Approved. The employee has been notified." };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Leadership sends it back to the manager as a draft, with a note. */
+export async function sendBackPip(id: string, note: string): Promise<ActionState> {
+  try {
+    const me = await getProfile();
+    if (!me || !isLeadership(me)) return { ok: false, message: "Only leadership can do this." };
+    if (!note.trim()) return { ok: false, message: "Add a note so the manager knows what to change." };
+    const db = createAdminClient();
+    const { pip, error } = await loadPip(db, id);
+    if (error || !pip) return fail(error);
+    if (pip.status !== "awaiting_leadership") return { ok: false, message: "This plan isn't waiting for approval." };
+    const now = new Date().toISOString();
+    await db.from("pips").update({ status: "draft", leadership_id: me.id, leadership_note: note.trim(), leadership_decided_at: now, updated_at: now }).eq("id", id).eq("status", "awaiting_leadership");
+    await db.from("pip_notes").insert([
+      { pip_id: id, author_id: me.id, kind: "activity", body: "Sent back to the manager by leadership" },
+      { pip_id: id, author_id: me.id, kind: "note", body: note.trim() },
+    ]);
+    if (pip.manager_id) await notify([pip.manager_id], { category: "system", title: "Leadership sent your PIP back", body: note.trim(), href: `/pip/${id}` });
+    revalidatePath("/pip");
+    revalidatePath("/pip/approvals");
+    revalidatePath(`/pip/${id}`);
+    return { ok: true, message: "Sent back to the manager." };
   } catch (e) {
     return fail(e);
   }

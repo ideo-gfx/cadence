@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Field, Input, Notice, Select } from "@/components/ui";
 import { concernKinds, concernLabel, type ConcernKind } from "@/lib/pip";
-import { acceptPip, leadershipDecision, managerDecision, raiseConcern, sendDraft, type ActionState } from "./actions";
+import { acceptPip, approvePip, leadershipDecision, managerDecision, raiseConcern, sendBackPip, sendDraft, withdrawPip, type ActionState } from "./actions";
 
 const area =
   "w-full rounded-lg border border-control-line bg-control px-3 py-2 text-sm text-fg outline-none placeholder:text-placeholder hover:border-line-interactive focus:border-focus focus:ring-3 focus:ring-focus/20";
@@ -38,7 +38,7 @@ export function SendDraftButton({ id }: { id: string }) {
   const { busy, msg, run } = useRun();
   return (
     <div className="flex flex-col items-start gap-2">
-      <Button disabled={busy} onClick={() => void run(() => sendDraft(id))}>{busy ? "Sending…" : "Send to employee"}</Button>
+      <Button disabled={busy} onClick={() => void run(() => sendDraft(id))}>{busy ? "Sending…" : "Send for leadership approval"}</Button>
       {msg && <Notice tone={msg.ok ? "success" : "danger"}>{msg.message}</Notice>}
     </div>
   );
@@ -87,6 +87,32 @@ export function ConcernDecision({ id, by }: { id: string; by: "manager" | "leade
         {by === "manager" && <span className="text-xs text-muted">If rejected, leadership is informed that you rejected it.</span>}
       </div>
       {msg && <Notice tone={msg.ok ? "success" : "danger"}>{msg.message}</Notice>}
+    </div>
+  );
+}
+
+export function WithdrawButton({ id }: { id: string }) {
+  const { busy, msg, run } = useRun();
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <Button variant="secondary" disabled={busy} onClick={() => void run(() => withdrawPip(id))}>{busy ? "Withdrawing…" : "Withdraw"}</Button>
+      {msg && <Notice tone={msg.ok ? "success" : "danger"}>{msg.message}</Notice>}
+    </div>
+  );
+}
+
+/** Leadership's decision on a new plan: approve and send to the employee, or send back with a note. */
+export function PipApproval({ id }: { id: string }) {
+  const { busy, msg, run } = useRun();
+  const [note, setNote] = useState("");
+  return (
+    <div className="grid gap-3">
+      <textarea className={area} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note for the manager (required if you send it back)" />
+      {msg && <Notice tone={msg.ok ? "success" : "danger"}>{msg.message}</Notice>}
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={busy} onClick={() => void run(() => approvePip(id, note))}>Approve and send to employee</Button>
+        <Button variant="secondary" disabled={busy} onClick={() => void run(() => sendBackPip(id, note))}>Send back to manager</Button>
+      </div>
     </div>
   );
 }

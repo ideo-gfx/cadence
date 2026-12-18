@@ -5,7 +5,7 @@ import { Badge, Card, EmptyState, Eyebrow, buttonClass, cx } from "@/components/
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getProfile } from "@/lib/supabase/server";
 import {
-  FULL_NAME, canCreatePip, concernLabel, concernStatusLabel, concernTone, hasPipSection, isLive, itemLabel, itemTone, pipNotReady, pipRef, statusLabel, statusTone,
+  FULL_NAME, canCreatePip, pipTitle, concernLabel, concernStatusLabel, concernTone, hasPipSection, isLive, itemLabel, itemTone, pipNotReady, pipRef, statusLabel, statusTone,
   type Concern, type Pip, type PipDeliverable, type PipGoal,
 } from "@/lib/pip";
 import { dateLabel } from "@/lib/pip-pdf";
@@ -113,6 +113,7 @@ export default async function PipPage({ searchParams }: { searchParams: Promise<
           <Card className="flex flex-col items-center gap-4 bg-gradient-to-br from-brand-tint to-secondary-light p-6 md:flex-row md:gap-8">
             <div className="flex-1 space-y-3">
               <Badge tone={statusTone[pip.status]}>{statusLabel[pip.status]}{isLive(pip.status) ? ` · ends ${dateLabel(pip.end_date)}` : ""}</Badge>
+              <p className="text-sm font-semibold text-brand-fg">{pipTitle(pip)}</p>
               <h2 className="text-xl font-semibold text-fg">{pip.status === "awaiting_acceptance" ? "Please review and accept your PIP" : pip.status === "completed" ? "Your PIP is complete" : "Your PIP is in progress"}</h2>
               <p className="text-sm text-fg-secondary">
                 Set by {managerName} · runs {dateLabel(pip.start_date)} to {dateLabel(pip.end_date)}.
@@ -186,7 +187,7 @@ export default async function PipPage({ searchParams }: { searchParams: Promise<
           {team.length === 0 && <p className="mt-2 text-sm text-muted">No PIPs yet. Use Create PIP to start one for a direct report.</p>}
           {team.map((p) => (
             <Link key={p.id} href={`/pip/${p.id}`} className="mt-2 flex items-center justify-between gap-3 border-t border-line-subtle pt-2 hover:bg-hover">
-              <span className="text-sm font-medium text-fg">{p.employee} <span className="text-xs text-muted">· {pipRef(p.number)} · ends {dateLabel(p.end_date)}</span></span>
+              <span className="text-sm font-medium text-fg">{pipTitle(p)} <span className="text-xs text-muted">· {p.employee} · {pipRef(p.number)} · ends {dateLabel(p.end_date)}</span></span>
               <Badge tone={statusTone[p.status]}>{statusLabel[p.status]}</Badge>
             </Link>
           ))}

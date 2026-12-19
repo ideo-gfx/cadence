@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type NotifyCategory = "timesheet" | "leave" | "profile" | "payroll" | "attendance" | "documents" | "reminder" | "system";
+export type NotifyCategory = "timesheet" | "leave" | "profile" | "payroll" | "attendance" | "documents" | "expenses" | "reminder" | "system";
 
 /** Categories a person can switch off in Settings, with the wording shown there. */
 export const OPTIONAL_CATEGORIES: { key: Exclude<NotifyCategory, "reminder" | "system">; label: string; hint: string }[] = [
@@ -10,6 +10,7 @@ export const OPTIONAL_CATEGORIES: { key: Exclude<NotifyCategory, "reminder" | "s
   { key: "payroll", label: "Payroll", hint: "Payslip released." },
   { key: "attendance", label: "Attendance", hint: "Regularisation requests and decisions." },
   { key: "documents", label: "Documents", hint: "Disputes, verification status, expiries." },
+  { key: "expenses", label: "Expenses", hint: "Claims to review, decisions and payments." },
 ];
 
 /** The 9 AM email digest. Shown in Settings as its own switch; stored like a category. */

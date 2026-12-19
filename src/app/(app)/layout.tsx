@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/AppShell";
 import { NAV_COOKIE } from "@/components/navCookie";
 import { LockGuard } from "@/components/LockGuard";
+import { UsageTracker } from "@/components/UsageTracker";
 import { Bell } from "@/components/notifications/Bell";
 import { isUnlocked } from "@/lib/cpin";
 import { getProfile } from "@/lib/supabase/server";
@@ -32,6 +33,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </div>
       <LockGuard />
+      <UsageTracker />
       {children}
     </div>
   );

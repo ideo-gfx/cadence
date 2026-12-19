@@ -20,6 +20,7 @@ export type NavIcon =
   | "attendance"
   | "hr"
   | "payroll"
+  | "expenses"
   | "billing"
   | "documents"
   | "pip"
@@ -51,6 +52,7 @@ const NAV_ICONS: Record<NavIcon, IconName> = {
   documents: "files",
   billing: "receipt-text",
   payroll: "wallet",
+  expenses: "hand-coins",
   settings: "settings",
 };
 
@@ -197,7 +199,7 @@ export function SideNav({
               <ul className="space-y-0.5">
                 {s.items.map((item) => (
                   <li key={item.href + item.label}>
-                    <SideLink href={item.href} icon={item.icon} active={pathname === item.href || (item.href === "/tickets" && pathname.startsWith("/tickets"))} collapsed={collapsed}>
+                    <SideLink href={item.href} icon={item.icon} active={pathname === item.href || ((item.href === "/tickets" || item.href === "/expenses") && pathname.startsWith(item.href))} collapsed={collapsed}>
                       {item.label}
                     </SideLink>
                   </li>

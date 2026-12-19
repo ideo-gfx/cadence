@@ -18,6 +18,7 @@ export function AppHeader({ profile, collapsed = false }: { profile: Profile; co
   work.push({ href: "/checkin", label: "Check-in", icon: "attendance" });
   work.push({ href: "/leave", label: "Leave", icon: "leave" });
   work.push({ href: "/payroll", label: "Payroll", icon: "payroll" });
+  work.push({ href: "/expenses", label: "Expenses", icon: "expenses" });
   work.push({ href: "/documents", label: "Documents", icon: "documents" });
   work.push({ href: "/announcements", label: "Announcements", icon: "announcements" });
   work.push({ href: "/org-chart", label: "Org chart", icon: "orgchart" });

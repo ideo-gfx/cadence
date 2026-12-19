@@ -10,6 +10,7 @@
     { "path": "/api/cron/offboard", "schedule": "0 19 * * *" },
     { "path": "/api/cron/leave-auto-approve", "schedule": "15 19 * * *" },
     { "path": "/api/cron/tickets-cleanup", "schedule": "45 19 * * *" },
-    { "path": "/api/cron/checklists", "schedule": "30 4 * * *" }
+    { "path": "/api/cron/checklists", "schedule": "30 4 * * *" },
+    { "path": "/api/cron/birthday-wishes", "schedule": "30 3 * * *" }
   ]
 }

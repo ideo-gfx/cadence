@@ -79,3 +79,19 @@ export async function sendEachWithAttachments(
   }
   return { sent };
 }
+
+/**
+ * Sends one message to `to` with everyone in `cc` copied (a birthday wish). Same rules as the
+ * other senders: GA only, test accounts never get mail and are never listed in Cc.
+ */
+export async function sendWithCc(input: { to: string; cc: string[]; subject: string; html: string; text: string }): Promise<{ sent: boolean; error?: string }> {
+  if (isTestAccount(input.to)) return { sent: false, error: "No recipients." };
+  if (!emailConfigured()) {
+    console.log(`[email off] would send "${input.subject}" to 1 recipient with ${input.cc.length} in Cc`);
+    return { sent: false };
+  }
+  const cc = input.cc.filter((a) => !isTestAccount(a) && a.toLowerCase() !== input.to.toLowerCase());
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const { error } = await resend.emails.send({ from: process.env.EMAIL_FROM!, to: input.to, cc, subject: input.subject, html: input.html, text: input.text });
+  return error ? { sent: false, error: error.message } : { sent: true };
+}

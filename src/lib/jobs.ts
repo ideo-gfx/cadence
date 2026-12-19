@@ -4,11 +4,12 @@ import { mailButton, mailLayout, mailRows, mailStats, mailStat } from "./email-t
 import { buildReport } from "./report";
 import { reportHtml, reportSubject, reportText } from "./report-email";
 import { formatDay, isWorkingDay } from "./workday";
+import { runChecklistJob } from "./checklists";
 
 // Scheduled jobs. Each runs at most once per date and kind (report_runs).
 // Pass the service-role client: these read and stamp everyone's days.
 
-export type JobKind = "report" | "reminder_people" | "reminder_managers" | "digest_people" | "offboard" | "leave-auto-approve" | "tickets-cleanup";
+export type JobKind = "report" | "reminder_people" | "reminder_managers" | "digest_people" | "offboard" | "leave-auto-approve" | "tickets-cleanup" | "checklists";
 export type JobResult = { kind: JobKind; date: string; status: "done" | "skipped"; detail: string };
 
 /** Claims today's run, or returns false if it already ran. */
@@ -289,4 +290,13 @@ export async function cleanupTicketFiles(db: SupabaseClient, today: string): Pro
     await db.from("ticket_files").delete().in("id", list.map((f) => f.id as string));
   }
   return { kind, date: today, status: "done", detail: `Removed ${list.length} attachment(s).` };
+}
+
+/** Daily 10 AM: start onboarding and offboarding checklists, tick auto tasks, remind owners, escalate overdue ones. */
+export async function runChecklists(db: SupabaseClient, today: string): Promise<JobResult> {
+  const kind = "checklists";
+  if (!(await claim(db, today, kind))) return skip(kind, today, "Already ran today.");
+  const r = await runChecklistJob(db, today);
+  await finish(db, today, kind, false, 0);
+  return { kind, date: today, status: "done", detail: r.detail };
 }

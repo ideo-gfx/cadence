@@ -7,6 +7,7 @@ import { ACCESS_ROLES, canEditPerson, storeAccess, type AccessRole, type BaseRol
 import { teamToday } from "@/lib/workday";
 import { emailConfigured, isTestAccount, sendEach } from "@/lib/email";
 import { welcomeEmail } from "@/lib/welcome-email";
+import { ensureChecklists } from "@/lib/checklists";
 
 export type ActionState = { ok: boolean; message: string } | null;
 
@@ -21,6 +22,16 @@ async function requireAdminOrHr() {
   const me = await getProfile();
   if (!me?.is_admin && !me?.is_hr) throw new Error("Only HR or an admin can do this.");
   return me;
+}
+
+
+/** Starts onboarding or offboarding checklists for this person. Never fails the save. */
+async function startChecklists(userId: string, by: string | null) {
+  try {
+    await ensureChecklists(createAdminClient(), userId, by, teamToday());
+  } catch (e) {
+    console.error("[checklists] could not start:", e);
+  }
 }
 
 const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -142,6 +153,8 @@ export async function addPerson(_prev: ActionState, form: FormData): Promise<Act
       }
     }
 
+    await startChecklists(data.user.id, null);
+    revalidatePath("/onboarding");
     revalidatePath("/people");
     return {
       ok: true,
@@ -237,6 +250,8 @@ export async function updatePerson(_prev: ActionState, form: FormData): Promise<
       }
     }
 
+    await startChecklists(id, me.id);
+    revalidatePath("/onboarding");
     revalidatePath("/people");
     const saved = newPassword
       ? id === me.id
@@ -282,6 +297,8 @@ export async function updateHrDetails(_prev: ActionState, form: FormData): Promi
       const missing = /hr_update_person|schema cache|does not exist/i.test(error.message);
       return { ok: false, message: missing ? "Run supabase/migrations/0011_hr_lifecycle.sql first." : error.message };
     }
+    await startChecklists(id, me.id);
+    revalidatePath("/onboarding");
     revalidatePath("/people");
     revalidatePath("/attendance");
     revalidatePath("/leave");

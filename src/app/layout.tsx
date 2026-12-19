@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import { cookies } from "next/headers";
+import { OfflineGate } from "@/components/OfflineGate";
 import { Splash } from "@/components/Splash";
 import { THEME_COOKIE, parseTheme } from "@/lib/theme";
 import "./globals.css";
@@ -46,6 +47,7 @@ export default async function RootLayout({
       </head>
       <body className={`${geist.variable} antialiased`}>
         <Splash />
+        <OfflineGate />
         {children}
       </body>
     </html>

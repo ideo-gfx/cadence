@@ -1,5 +1,6 @@
 import { canSeeUsage } from "@/lib/usage";
 import { canEditProjects, canManageLeave, canSeeAttendance, type Profile } from "@/lib/supabase/server";
+import { hasGoals, seesCycles } from "@/lib/performance";
 import { accessLabel, accessOf } from "@/lib/people";
 import { SideNav, type NavSection } from "./SideNav";
 
@@ -21,6 +22,9 @@ export function AppHeader({ profile, collapsed = false }: { profile: Profile; co
   if (!profile.is_admin && profile.role !== "executive") work.push({ href: "/pip", label: "PIP & Review", icon: "pip" });
   if (profile.role === "executive") work.push({ href: "/pip/approvals", label: "PIP approvals", icon: "pip" });
   if (profile.role === "executive") work.push({ href: "/pip/concerns", label: "PIP concerns", icon: "pip" });
+
+  if (hasGoals(profile)) work.push({ href: "/performance", label: "Performance", icon: "insights" });
+  if (seesCycles(profile)) work.push({ href: "/performance/cycles", label: "Appraisal cycles", icon: "insights" });
 
   work.push({ href: "/tickets", label: "Raise an Issue", icon: "tickets" });
 

@@ -18,6 +18,9 @@ export function AppHeader({ profile, collapsed = false }: { profile: Profile; co
   work.push({ href: "/leave", label: "Leave", icon: "leave" });
   work.push({ href: "/payroll", label: "Payroll", icon: "payroll" });
   work.push({ href: "/documents", label: "Documents", icon: "documents" });
+  work.push({ href: "/announcements", label: "Announcements", icon: "announcements" });
+  work.push({ href: "/org-chart", label: "Org chart", icon: "orgchart" });
+  work.push({ href: "/assets", label: profile.is_admin || profile.is_hr ? "Assets" : "My assets", icon: "assets" });
   if (!profile.is_admin && profile.role !== "executive") work.push({ href: "/pip", label: "PIP & Review", icon: "pip" });
   if (profile.role === "executive") work.push({ href: "/pip/approvals", label: "PIP approvals", icon: "pip" });
   if (profile.role === "executive") work.push({ href: "/pip/concerns", label: "PIP concerns", icon: "pip" });

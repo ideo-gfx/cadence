@@ -6,6 +6,7 @@ import { accessLabel, accessOf } from "@/lib/people";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import { EMAIL_DIGEST, LOCKED_ALERTS, OPTIONAL_CATEGORIES } from "@/lib/notify";
 import { THEME_COOKIE, parseTheme } from "@/lib/theme";
+import { BirthdayForm } from "../announcements/forms";
 import { CancelRequest, DesktopAlerts, NotificationToggle, PasswordForm, ProfileForm, ThemeChoice } from "./forms";
 
 export type ChangeRequest = {
@@ -67,6 +68,12 @@ export default async function SettingsPage() {
             </dd>
           </dl>
           <p className="mt-3 text-xs text-muted">Your email and role are set by an admin.</p>
+        </Card>
+
+        <Card className="p-5">
+          <h2 className="text-md font-semibold text-fg">Birthday</h2>
+          <p className="mb-4 mt-1 text-sm text-fg-secondary">Colleagues get a nudge on your day. Only the day and month are shown.</p>
+          <BirthdayForm birthday={me.birthday ?? ""} hide={!!me.hide_birthday} />
         </Card>
 
         <Card className="p-5">

@@ -21,6 +21,9 @@ export type Profile = {
   designation?: string;
   joined_on?: string | null;
   last_working_day?: string | null;
+  /** Migration 0039. Colleagues see day and month only. */
+  birthday?: string | null;
+  hide_birthday?: boolean;
   can_manage_projects: boolean;
   /** Set when an admin gave a temporary password; cleared once they choose their own. */
   must_change_password: boolean;

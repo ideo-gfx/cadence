@@ -1,4 +1,4 @@
--- Audit log (IP-21). Needs 0001-0038 first. Safe to run more than once.
+-- Audit log (IP-21). Needs 0001-0038 first (it does not depend on 0039-0042). Safe to run more than once.
 -- Who changed what, and when. Entries are written by database triggers, so no screen can skip them.
 -- The table is insert-only: nobody (admins included) can edit or delete an entry. Entries older than 2 years may be purged.
 -- Pay, bank details, reasons and other free text are NEVER stored: only "these fields changed".

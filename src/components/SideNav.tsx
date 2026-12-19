@@ -24,6 +24,9 @@ export type NavIcon =
   | "documents"
   | "pip"
   | "tickets"
+  | "announcements"
+  | "orgchart"
+  | "assets"
   | "settings";
 
 /** Meld icon for each destination. */
@@ -38,6 +41,9 @@ const NAV_ICONS: Record<NavIcon, IconName> = {
   review: "square-check",
   pip: "trending-up",
   tickets: "life-buoy",
+  announcements: "megaphone",
+  orgchart: "network",
+  assets: "laptop",
   projects: "folder-kanban",
   access: "shield-check",
   people: "user",

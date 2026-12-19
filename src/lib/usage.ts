@@ -4,6 +4,7 @@
 export const UNTRACKED_PREFIXES = [
   "/payroll",
   "/pip",
+  "/performance",
   "/hr",
   "/people",
   "/documents",

@@ -1,5 +1,6 @@
 import { canSeeUsage } from "@/lib/usage";
 import { canEditProjects, canManageLeave, canSeeAttendance, type Profile } from "@/lib/supabase/server";
+import { hasGoals, seesCycles } from "@/lib/performance";
 import { accessLabel, accessOf } from "@/lib/people";
 import { SideNav, type NavSection } from "./SideNav";
 
@@ -19,9 +20,15 @@ export function AppHeader({ profile, collapsed = false, hasChecklist = false }: 
   work.push({ href: "/payroll", label: "Payroll", icon: "payroll" });
   work.push({ href: "/documents", label: "Documents", icon: "documents" });
   if (hasChecklist) work.push({ href: "/my-checklist", label: "My checklist", icon: "review" });
+  work.push({ href: "/announcements", label: "Announcements", icon: "announcements" });
+  work.push({ href: "/org-chart", label: "Org chart", icon: "orgchart" });
+  work.push({ href: "/assets", label: profile.is_admin || profile.is_hr ? "Assets" : "My assets", icon: "assets" });
   if (!profile.is_admin && profile.role !== "executive") work.push({ href: "/pip", label: "PIP & Review", icon: "pip" });
   if (profile.role === "executive") work.push({ href: "/pip/approvals", label: "PIP approvals", icon: "pip" });
   if (profile.role === "executive") work.push({ href: "/pip/concerns", label: "PIP concerns", icon: "pip" });
+
+  if (hasGoals(profile)) work.push({ href: "/performance", label: "Performance", icon: "insights" });
+  if (seesCycles(profile)) work.push({ href: "/performance/cycles", label: "Appraisal cycles", icon: "insights" });
 
   work.push({ href: "/tickets", label: "Raise an Issue", icon: "tickets" });
 

@@ -30,7 +30,7 @@ export default async function OnboardingBoard({ searchParams }: { searchParams: 
   if (checklistNotReady(error)) {
     return (
       <AppShell title="Onboarding & exit">
-        <EmptyState title="Checklists aren't switched on yet">Run supabase/migrations/0039_onboarding_checklists.sql once in the Supabase SQL Editor, then refresh this page.</EmptyState>
+        <EmptyState title="Checklists aren't switched on yet">Run supabase/migrations/0042_onboarding_checklists.sql once in the Supabase SQL Editor, then refresh this page.</EmptyState>
       </AppShell>
     );
   }

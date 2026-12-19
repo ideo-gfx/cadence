@@ -17,7 +17,7 @@ export default async function Templates({ searchParams }: { searchParams: Promis
   if (checklistNotReady(error)) {
     return (
       <AppShell title="Checklist templates">
-        <EmptyState title="Checklists aren't switched on yet">Run supabase/migrations/0039_onboarding_checklists.sql first.</EmptyState>
+        <EmptyState title="Checklists aren't switched on yet">Run supabase/migrations/0042_onboarding_checklists.sql first.</EmptyState>
       </AppShell>
     );
   }

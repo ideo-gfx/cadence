@@ -56,9 +56,11 @@ type Layout = {
   footer?: string;
   /** Card width in px. Default 540. */
   width?: number;
+  /** Pre-built HTML shown full-width at the top of the card, under the accent bar (e.g. an animated banner). */
+  hero?: string;
 };
 
-export function mailLayout({ preheader, eyebrow, title, body, footer, width = 540 }: Layout) {
+export function mailLayout({ preheader, eyebrow, title, body, footer, width = 540, hero }: Layout) {
   const site = siteUrl();
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><style>${DARK_CSS}</style><title>${esc(title)}</title></head>
 <body style="margin:0;padding:0;background:${MAIL.surface}">
@@ -68,6 +70,7 @@ export function mailLayout({ preheader, eyebrow, title, body, footer, width = 54
     <tr><td style="padding:0 4px 16px"><a href="${site}"><img class="logo-l" src="${site}/email/cadence-logo.png" width="132" height="44" alt="Cadence" style="display:block;border:0;outline:none"><img class="logo-d" src="${site}/email/cadence-logo-dark.png" width="132" height="44" alt="Cadence" style="display:none;border:0;outline:none"></a></td></tr>
     <tr><td class="m-card" style="background:#ffffff;border:1px solid ${MAIL.line};border-radius:14px;overflow:hidden">
       <div style="height:4px;background:${MAIL.brand};line-height:4px;font-size:0">&nbsp;</div>
+      ${hero ?? ""}
       <div style="padding:28px 28px 30px">
         ${eyebrow ? `<div style="${font}font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:${MAIL.brand}">${esc(eyebrow)}</div>` : ""}
         <h1 style="${font}margin:${eyebrow ? "8px" : "0"} 0 0;font-size:22px;line-height:1.3;font-weight:700;color:${MAIL.fg}">${esc(title)}</h1>

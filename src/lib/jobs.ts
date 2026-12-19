@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { esc, sendEmail, siteUrl } from "./email";
+import { esc, isTestAccount, sendEmail, sendWithCc, siteUrl } from "./email";
+import { birthdayEmail } from "./birthday-email";
 import { mailButton, mailLayout, mailRows, mailStats, mailStat } from "./email-template";
 import { buildReport } from "./report";
 import { reportHtml, reportSubject, reportText } from "./report-email";
@@ -9,7 +10,7 @@ import { runChecklistJob } from "./checklists";
 // Scheduled jobs. Each runs at most once per date and kind (report_runs).
 // Pass the service-role client: these read and stamp everyone's days.
 
-export type JobKind = "report" | "reminder_people" | "reminder_managers" | "digest_people" | "offboard" | "leave-auto-approve" | "tickets-cleanup" | "checklists";
+export type JobKind = "report" | "reminder_people" | "reminder_managers" | "digest_people" | "offboard" | "leave-auto-approve" | "tickets-cleanup" | "checklists" | "birthday_wishes";
 export type JobResult = { kind: JobKind; date: string; status: "done" | "skipped"; detail: string };
 
 /** Claims today's run, or returns false if it already ran. */
@@ -299,4 +300,44 @@ export async function runChecklists(db: SupabaseClient, today: string): Promise<
   const r = await runChecklistJob(db, today);
   await finish(db, today, kind, false, 0);
   return { kind, date: today, status: "done", detail: r.detail };
+}
+
+const dayBefore = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
+const isLeapYear = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+
+/**
+ * 9 AM IST on working days: one birthday wish to each person whose birthday it is, with the rest of the team in Cc.
+ * Birthdays that fell on a weekend or holiday since the last working day go out now. 29 Feb counts as 28 Feb in non-leap years.
+ * People who hide their birthday, or have none saved, are skipped. Runs once per date (report_runs).
+ */
+export async function birthdayWishes(db: SupabaseClient, today: string): Promise<JobResult> {
+  const kind = "birthday_wishes";
+  const { data: hol } = await db.from("holidays").select("holiday_date").gte("holiday_date", dayBefore(dayBefore(dayBefore(dayBefore(today)))));
+  const holidays = new Set((hol ?? []).map((h) => h.holiday_date as string));
+  if (!isWorkingDay(today) || holidays.has(today)) return skip(kind, today, "Not a working day.");
+  if (!(await claim(db, today, kind))) return skip(kind, today, "Already sent.");
+
+  // Today plus the days off just before it.
+  const days = [today];
+  for (let d = dayBefore(today); !isWorkingDay(d) || holidays.has(d); d = dayBefore(d)) days.push(d);
+  const wanted = new Set(
+    days.flatMap((d) => {
+      const md = d.slice(5);
+      return md === "02-28" && !isLeapYear(Number(d.slice(0, 4))) ? ["02-28", "02-29"] : [md];
+    }),
+  );
+
+  const { data: people } = await db.from("profiles").select("id, email, full_name, birthday, hide_birthday").eq("active", true);
+  const all = (people ?? []).filter((p) => p.email && !isTestAccount(p.email as string));
+  const cc = all.map((p) => p.email as string);
+  const birthdays = all.filter((p) => p.birthday && !p.hide_birthday && wanted.has((p.birthday as string).slice(5)));
+  let sent = 0;
+  for (const p of birthdays) {
+    const mail = birthdayEmail(p.full_name as string | null);
+    const res = await sendWithCc({ to: p.email as string, cc, ...mail });
+    if (res.sent) sent++;
+    else if (res.error) console.error(`[birthday] ${p.email}: ${res.error}`);
+  }
+  await finish(db, today, kind, sent > 0, sent);
+  return { kind, date: today, status: "done", detail: `${birthdays.length} birthday(s)${sent ? `, ${sent} wish(es) sent` : " (email off)"}.` };
 }

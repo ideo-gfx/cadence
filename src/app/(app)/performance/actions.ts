@@ -10,7 +10,7 @@ import {
 } from "@/lib/performance";
 
 export type ActionState = { ok: boolean; message: string } | null;
-const SETUP = "Performance isn't switched on yet. Run supabase/migrations/0039_performance.sql in the Supabase SQL Editor.";
+const SETUP = "Performance isn't switched on yet. Run supabase/migrations/0040_performance.sql in the Supabase SQL Editor.";
 const fail = (e: unknown): ActionState => ({ ok: false, message: perfNotReady(e as { message?: string }) ? SETUP : ((e as Error).message ?? "Something went wrong.") });
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 type Db = ReturnType<typeof createAdminClient>;

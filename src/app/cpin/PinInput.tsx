@@ -18,13 +18,22 @@ export function PinInput({
   return (
     <Input
       name={name}
-      type="password"
+      type="text"
       inputMode="numeric"
       pattern="[0-9]{4}"
       maxLength={4}
       required
       autoFocus={autoFocus}
       autoComplete="off"
+      // Not a password field, so browsers and password managers never offer to save the CPIN.
+      data-lpignore="true"
+      data-1p-ignore
+      data-bwignore
+      data-form-type="other"
+      autoCapitalize="off"
+      autoCorrect="off"
+      spellCheck={false}
+      style={{ WebkitTextSecurity: "disc" } as React.CSSProperties}
       aria-label={label}
       placeholder="• • • •"
       className="text-center text-xl tracking-[0.6em]"

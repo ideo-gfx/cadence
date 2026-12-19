@@ -1,3 +1,4 @@
+import { canSeeAudit } from "@/lib/audit";
 import { canSeeUsage } from "@/lib/usage";
 import { canEditProjects, canManageLeave, canSeeAttendance, type Profile } from "@/lib/supabase/server";
 import { hasGoals, seesCycles } from "@/lib/performance";
@@ -36,6 +37,7 @@ export function AppHeader({ profile, collapsed = false, hasChecklist = false }: 
   const review: NavSection["items"] = [];
   if (profile.role !== "employee" || profile.is_admin) review.push({ href: "/insights", label: "Insights", icon: "insights" });
   if (canSeeUsage(profile)) review.push({ href: "/usage", label: "Usage", icon: "insights" });
+  if (canSeeAudit(profile)) review.push({ href: "/audit", label: "Audit log", icon: "access" });
   const hrDesk = canManageLeave(profile);
   if (!hrDesk && canSeeAttendance(profile)) review.push({ href: "/attendance", label: "Attendance", icon: "attendance" });
   if (profile.leads_projects) review.push({ href: "/project-review", label: "Project review", icon: "review" });

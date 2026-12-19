@@ -82,7 +82,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       </form>
 
       {error ? (
-        <EmptyState title="The audit log is not set up yet">Run migration 0039_audit_log.sql in Supabase, then come back.</EmptyState>
+        <EmptyState title="The audit log is not set up yet">Run migration 0043_audit_log.sql in Supabase, then come back.</EmptyState>
       ) : rows.length === 0 ? (
         <EmptyState title="Nothing logged for this view">Changes show up here the moment someone makes them. Try a longer period.</EmptyState>
       ) : (

@@ -1,4 +1,4 @@
--- Performance: goals, reviews and appraisal cycles (IP-19). Needs 0001-0038 first. Safe to run more than once.
+-- Performance: goals, reviews and appraisal cycles (IP-19). Needs 0001-0039 first. Safe to run more than once.
 --  * perf_cycles: an appraisal round opened by HR. stage moves goals -> self -> manager -> leadership -> shared.
 --  * perf_reviews: one per person per cycle (their goals approval, self review, manager review, leadership decision).
 --  * perf_goals: the person's goals with weight, progress and status.

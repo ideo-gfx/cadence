@@ -1,6 +1,6 @@
 import { formatDay } from "./workday";
 
-// Onboarding and offboarding checklists (IP-14, migration 0039).
+// Onboarding and offboarding checklists (IP-14, migration 0042).
 export type ChecklistKind = "onboarding" | "offboarding";
 export type TaskOwner = "hr" | "admin" | "manager" | "employee" | "system";
 

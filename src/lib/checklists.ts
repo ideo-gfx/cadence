@@ -126,7 +126,7 @@ export async function runChecklistJob(db: SupabaseClient, today: string): Promis
   }
   const { data: lists, error: le } = await db.from("checklists").select("id, user_id, kind");
   if (le) {
-    if (checklistNotReady(le)) return { detail: "Run migration 0039 first." };
+    if (checklistNotReady(le)) return { detail: "Run migration 0042 first." };
     throw new Error(le.message);
   }
   const subject = new Map(((people ?? []) as Subject[]).map((p) => [p.id, p]));

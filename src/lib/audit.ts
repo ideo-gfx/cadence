@@ -1,4 +1,4 @@
-// Audit log (IP-21). Who changed what. Entries are written by database triggers (migration 0039);
+// Audit log (IP-21). Who changed what. Entries are written by database triggers (migration 0043);
 // pay, bank details and free text are never stored, only "these fields changed".
 
 export const AUDIT_OWNER_EMAIL = "akshay.p@ideogfx.com";

@@ -7,7 +7,7 @@ import { SideNav, type NavSection } from "./SideNav";
 const homeLabel = { employee: "Today", manager: "Team", executive: "Reports" } as const;
 
 /** The side navigation. Rendered once by the (app) layout so it doesn't reload between screens. */
-export function AppHeader({ profile, collapsed = false }: { profile: Profile; collapsed?: boolean }) {
+export function AppHeader({ profile, collapsed = false, hasChecklist = false }: { profile: Profile; collapsed?: boolean; hasChecklist?: boolean }) {
   const work: NavSection["items"] = [{ href: "/home", label: "Home", icon: "home" }];
   if (profile.role !== "executive") work.push({ href: "/entry", label: "Today", icon: "today" });
   if (profile.role !== "employee")
@@ -19,6 +19,7 @@ export function AppHeader({ profile, collapsed = false }: { profile: Profile; co
   work.push({ href: "/leave", label: "Leave", icon: "leave" });
   work.push({ href: "/payroll", label: "Payroll", icon: "payroll" });
   work.push({ href: "/documents", label: "Documents", icon: "documents" });
+  if (hasChecklist) work.push({ href: "/my-checklist", label: "My checklist", icon: "review" });
   work.push({ href: "/announcements", label: "Announcements", icon: "announcements" });
   work.push({ href: "/org-chart", label: "Org chart", icon: "orgchart" });
   work.push({ href: "/assets", label: profile.is_admin || profile.is_hr ? "Assets" : "My assets", icon: "assets" });
@@ -42,8 +43,10 @@ export function AppHeader({ profile, collapsed = false }: { profile: Profile; co
     ? [
         { href: "/hr", label: "HR summary", icon: "hr" },
         { href: "/attendance", label: "Attendance", icon: "attendance" },
+        { href: "/onboarding", label: "Onboarding & exit", icon: "review" },
       ]
     : [];
+  if (!hrDesk && (profile.role === "manager" || profile.role === "executive")) review.push({ href: "/onboarding", label: "Onboarding & exit", icon: "review" });
 
   review.push({ href: "/billing", label: profile.role === "employee" && !profile.is_admin && !profile.is_hr ? "Utilisation" : "Billing", icon: "billing" });
 

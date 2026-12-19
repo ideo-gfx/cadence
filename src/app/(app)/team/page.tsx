@@ -123,6 +123,14 @@ export default async function TeamPage({
         .is("manager_approved_at", null)
         .in("user_id", reviewable.map((p) => p.id))
     : { count: 0 };
+  // Expense claims waiting for me (migration 0041; before it runs the error is ignored and the count stays empty).
+  const { count: expenseWaiting } = reviewable.length
+    ? await supabase
+        .from("expense_claims")
+        .select("id", { count: "exact", head: true })
+        .eq("state", "pending")
+        .in("user_id", reviewable.map((p) => p.id))
+    : { count: 0 };
 
   // Who someone reports to, when it isn't obvious (skip-level or a team I'm covering).
   const subtitleFor = (p: Profile) =>
@@ -258,6 +266,13 @@ export default async function TeamPage({
         <p className="-mt-4 mb-6 text-sm text-fg">
           <Link href="/leave" className="font-medium text-link hover:underline">
             {leaveWaiting} leave request{leaveWaiting === 1 ? "" : "s"} waiting for you
+          </Link>
+        </p>
+      )}
+      {(expenseWaiting ?? 0) > 0 && (
+        <p className="-mt-4 mb-6 text-sm text-fg">
+          <Link href="/expenses?tab=review" className="font-medium text-link hover:underline">
+            {expenseWaiting} expense claim{expenseWaiting === 1 ? "" : "s"} waiting for you
           </Link>
         </p>
       )}

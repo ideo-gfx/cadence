@@ -169,7 +169,7 @@ export async function remindManagers(db: SupabaseClient, today: string): Promise
   return { kind, date: today, status: "done", detail: `${sent} manager digest(s)${emailed ? " sent" : " (email off)"}.` };
 }
 
-const DIGEST_CATEGORIES = ["timesheet", "leave", "attendance", "profile", "documents"];
+const DIGEST_CATEGORIES = ["timesheet", "leave", "attendance", "profile", "documents", "expenses"];
 
 /**
  * 9:45 AM: one email per person with the alerts they haven't opened yet.

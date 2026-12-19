@@ -14,7 +14,7 @@ export default async function Cycles() {
   const db = createAdminClient();
   const { data: cs, error } = await db.from("perf_cycles").select("*").order("created_at", { ascending: false });
   if (error && perfNotReady(error)) {
-    return <AppShell title="Appraisal cycles"><EmptyState title="Performance isn't switched on yet">Run supabase/migrations/0039_performance.sql once in the Supabase SQL Editor, then refresh this page.</EmptyState></AppShell>;
+    return <AppShell title="Appraisal cycles"><EmptyState title="Performance isn't switched on yet">Run supabase/migrations/0040_performance.sql once in the Supabase SQL Editor, then refresh this page.</EmptyState></AppShell>;
   }
   const cycles = (cs ?? []) as Cycle[];
   const latest = cycles[0];

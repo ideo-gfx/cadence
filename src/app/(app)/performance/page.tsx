@@ -16,7 +16,7 @@ export default async function Performance() {
   const db = createAdminClient();
   const { data: mineRows, error } = await db.from("perf_reviews").select("*").eq("employee_id", me.id).order("created_at", { ascending: false }).limit(1);
   if (error && perfNotReady(error)) {
-    return <AppShell title="Performance"><EmptyState title="Performance isn't switched on yet">Run supabase/migrations/0039_performance.sql once in the Supabase SQL Editor, then refresh this page.</EmptyState></AppShell>;
+    return <AppShell title="Performance"><EmptyState title="Performance isn't switched on yet">Run supabase/migrations/0040_performance.sql once in the Supabase SQL Editor, then refresh this page.</EmptyState></AppShell>;
   }
   const review = ((mineRows ?? [])[0] ?? null) as Review | null;
   let cycle: Cycle | null = null;

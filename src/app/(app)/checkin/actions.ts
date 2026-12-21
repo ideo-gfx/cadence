@@ -51,6 +51,21 @@ export async function checkIn(input: { lat?: number; lng?: number; accuracy?: nu
   return { ok: true, message: "Checked in." };
 }
 
+/** Fills in the location of today's check-in when it wasn't shared at the time. */
+export async function markLocation(input: { lat: number; lng: number; accuracy?: number }): Promise<Result> {
+  if (!(await getProfile())) return { ok: false, message: "Your session ended. Sign in again." };
+  const place = await placeName(input.lat, input.lng);
+  const { error } = await (await createClient()).rpc("mark_location", {
+    p_lat: input.lat,
+    p_lng: input.lng,
+    p_accuracy: input.accuracy ?? null,
+    p_place: place,
+  });
+  if (error) return { ok: false, message: /mark_location/.test(error.message) ? "Marking location isn't switched on yet. Ask an admin to run migration 0044." : error.message };
+  done();
+  return { ok: true, message: "Location marked." };
+}
+
 export async function checkOut(): Promise<Result> {
   if (!(await getProfile())) return { ok: false, message: "Your session ended. Sign in again." };
   const { error } = await (await createClient()).rpc("check_out");

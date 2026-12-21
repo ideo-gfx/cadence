@@ -208,10 +208,11 @@ export function HomeView({ h, offToday, onLeave = false, dateLabel, hoursText, l
           {mine?.check_in_at ? (
             <>
               {h.lateBy ? <Badge tone="warning">Late by {h.lateBy}</Badge> : <Badge tone="success">On time</Badge>}
-              <Badge tone={mine.work_mode === "office" ? "success" : "secondary"}>
-                {mine.location_status === "ok" ? modeLabel[mine.work_mode] : "Location not shared"}
-              </Badge>
-              {mine.location_status !== "ok" && <MarkLocation />}
+              {mine.location_status === "ok" ? (
+                <Badge tone={mine.work_mode === "office" ? "success" : "secondary"}>{modeLabel[mine.work_mode]}</Badge>
+              ) : (
+                <MarkLocation />
+              )}
               {mine.on_break_since && <Badge tone="warning">{breakLabel[mine.break_kind ?? "short"]}</Badge>}
               <span>{mine.place ?? OFFICE_NAME}</span>
             </>

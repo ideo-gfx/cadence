@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { Button, Field, Input, Notice, Select, DateField, TimeField, buttonClass, cx } from "@/components/ui";
+import { Button, Field, Icon, Input, Notice, Select, DateField, TimeField, buttonClass, cx } from "@/components/ui";
 import { Popover } from "@/components/ui/Popover";
 import { LEAVE_TYPES, leaveTypeLabel, type LeaveType } from "@/lib/leave";
 import { breakLabel, hm, workedHours, type Punch } from "@/lib/punches";
@@ -13,6 +13,7 @@ import {
   checkOutWithHalfDay,
   endBreak,
   leaveLeft,
+  markLocation,
   startBreak,
   decideRegularisation,
   requestRegularisation,
@@ -356,5 +357,48 @@ export function OfficeForm({ s }: { s: { office_name: string; office_lat: number
         {state && <Notice tone={state.ok ? "success" : "danger"}>{state.message}</Notice>}
       </div>
     </form>
+  );
+}
+
+/** "Mark location": asks the browser for the position again and updates today's check-in. */
+export function MarkLocation() {
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<string | null>(null);
+  const go = () => {
+    setMsg(null);
+    if (!("geolocation" in navigator)) {
+      setMsg("This browser can't share location.");
+      return;
+    }
+    start(async () => {
+      const pos = await new Promise<GeolocationPosition | GeolocationPositionError>((resolve) =>
+        navigator.geolocation.getCurrentPosition(resolve, resolve, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }),
+      );
+      if ("code" in pos) {
+        setMsg(
+          pos.code === pos.PERMISSION_DENIED
+            ? "Location is blocked. Tap the lock icon in the address bar, set Location to Allow, then press Mark location again."
+            : "Couldn't get your location. Try again.",
+        );
+        return;
+      }
+      const r = await markLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy });
+      if (!r.ok) setMsg(r.message);
+    });
+  };
+  return (
+    <span className="inline-flex flex-col">
+      <button
+        type="button"
+        onClick={go}
+        disabled={pending}
+        title="Mark location"
+        aria-label="Mark location: refresh your location"
+        className="inline-flex size-6 items-center justify-center rounded-full border border-line-strong text-fg-secondary hover:bg-hover hover:text-fg disabled:opacity-60"
+      >
+        <Icon name="rotate-cw" size={16} className={pending ? "animate-spin" : undefined} />
+      </button>
+      {msg && <span role="alert" className="mt-1 max-w-xs text-2xs text-danger">{msg}</span>}
+    </span>
   );
 }

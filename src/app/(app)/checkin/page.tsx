@@ -8,7 +8,7 @@ import {
 import { createClient, getProfile } from "@/lib/supabase/server";
 import { addDays, dayOffReason, formatDay, teamToday } from "@/lib/workday";
 import { History, historyView, type LeaveSpan } from "./history";
-import { CancelRequest, CheckInButton, DecideButtons, OfficeForm, RegulariseForm } from "./forms";
+import { CancelRequest, CheckInButton, MarkLocation, DecideButtons, OfficeForm, RegulariseForm } from "./forms";
 
 const stateTone = { pending: "warning", approved: "success", declined: "danger", cancelled: "neutral" } as const;
 const stateLabel = { pending: "Waiting", approved: "Approved", declined: "Sent back", cancelled: "Cancelled" } as const;
@@ -100,9 +100,12 @@ export default async function CheckInPage({
                 <div>
                   <dt className="text-xs text-muted">Mode</dt>
                   <dd className="mt-1">
-                    <Badge tone={mine.work_mode === "office" ? "success" : mine.work_mode === "wfh" ? "secondary" : "warning"}>
-                      {mine.location_status === "ok" ? modeLabel[mine.work_mode] : "Location not shared"}
-                    </Badge>
+                    <span className="inline-flex items-center gap-2">
+                      <Badge tone={mine.work_mode === "office" ? "success" : mine.work_mode === "wfh" ? "secondary" : "warning"}>
+                        {mine.location_status === "ok" ? modeLabel[mine.work_mode] : "Location not shared"}
+                      </Badge>
+                      {mine.location_status !== "ok" && <MarkLocation />}
+                    </span>
                   </dd>
                 </div>
                 <div className="col-span-2 sm:col-span-1">

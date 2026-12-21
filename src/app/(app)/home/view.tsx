@@ -3,7 +3,7 @@ import { Badge, Card, Eyebrow, Icon } from "@/components/ui";
 import { OFFICE_NAME, breakLabel, fmtTime, hm, modeLabel } from "@/lib/punches";
 import type { HomeData, Kpi, Panel } from "@/lib/home";
 import { WORKDAY_HOURS } from "@/lib/workday";
-import { CheckInButton } from "../checkin/forms";
+import { CheckInButton, MarkLocation } from "../checkin/forms";
 
 function KpiCard({ k }: { k: Kpi }) {
   return (
@@ -211,6 +211,7 @@ export function HomeView({ h, offToday, onLeave = false, dateLabel, hoursText, l
               <Badge tone={mine.work_mode === "office" ? "success" : "secondary"}>
                 {mine.location_status === "ok" ? modeLabel[mine.work_mode] : "Location not shared"}
               </Badge>
+              {mine.location_status !== "ok" && <MarkLocation />}
               {mine.on_break_since && <Badge tone="warning">{breakLabel[mine.break_kind ?? "short"]}</Badge>}
               <span>{mine.place ?? OFFICE_NAME}</span>
             </>

@@ -360,13 +360,15 @@ export function OfficeForm({ s }: { s: { office_name: string; office_lat: number
   );
 }
 
-/** "Mark location": asks the browser for the position again and updates today's check-in. */
+/** The "Location not shared" pill as a button: asks first, then fetches the position again and updates today's check-in. */
 export function MarkLocation() {
   const [pending, start] = useTransition();
+  const [ask, setAsk] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const go = () => {
     setMsg(null);
     if (!("geolocation" in navigator)) {
+      setAsk(false);
       setMsg("This browser can't share location.");
       return;
     }
@@ -375,29 +377,44 @@ export function MarkLocation() {
         navigator.geolocation.getCurrentPosition(resolve, resolve, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }),
       );
       if ("code" in pos) {
+        setAsk(false);
         setMsg(
           pos.code === pos.PERMISSION_DENIED
-            ? "Location is blocked. Tap the lock icon in the address bar, set Location to Allow, then press Mark location again."
+            ? "Location is blocked. Tap the lock icon in the address bar, set Location to Allow, then try again."
             : "Couldn't get your location. Try again.",
         );
         return;
       }
       const r = await markLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy });
+      setAsk(false);
       if (!r.ok) setMsg(r.message);
     });
   };
   return (
-    <span className="inline-flex flex-col">
+    <span className="inline-flex flex-col items-start">
       <button
         type="button"
-        onClick={go}
+        onClick={() => setAsk((v) => !v)}
         disabled={pending}
         title="Mark location"
-        aria-label="Mark location: refresh your location"
-        className="inline-flex size-6 items-center justify-center rounded-full border border-line-strong text-fg-secondary hover:bg-hover hover:text-fg disabled:opacity-60"
+        className="inline-flex items-center gap-1.5 rounded-full bg-warning/15 px-2.5 py-0.5 text-2xs font-medium text-warning hover:bg-warning/25 disabled:opacity-60"
       >
-        <Icon name="rotate-cw" size={16} className={pending ? "animate-spin" : undefined} />
+        Location not shared
+        <Icon name="rotate-cw" size={14} className={pending ? "animate-spin" : undefined} />
       </button>
+      {ask && (
+        <span role="alertdialog" className="mt-2 flex max-w-xs flex-col gap-2 rounded-lg border border-line-strong bg-surface p-3 text-xs text-fg">
+          <span>Fetch your location again and mark it on today&apos;s check-in? Your browser may ask you to allow location.</span>
+          <span className="flex gap-2">
+            <Button size="sm" disabled={pending} onClick={go}>
+              {pending ? "Getting your location…" : "Yes, mark location"}
+            </Button>
+            <Button size="sm" variant="secondary" disabled={pending} onClick={() => setAsk(false)}>
+              Cancel
+            </Button>
+          </span>
+        </span>
+      )}
       {msg && <span role="alert" className="mt-1 max-w-xs text-2xs text-danger">{msg}</span>}
     </span>
   );

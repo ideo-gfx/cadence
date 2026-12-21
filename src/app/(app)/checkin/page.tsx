@@ -100,12 +100,13 @@ export default async function CheckInPage({
                 <div>
                   <dt className="text-xs text-muted">Mode</dt>
                   <dd className="mt-1">
-                    <span className="inline-flex items-center gap-2">
+                    {mine.location_status === "ok" ? (
                       <Badge tone={mine.work_mode === "office" ? "success" : mine.work_mode === "wfh" ? "secondary" : "warning"}>
-                        {mine.location_status === "ok" ? modeLabel[mine.work_mode] : "Location not shared"}
+                        {modeLabel[mine.work_mode]}
                       </Badge>
-                      {mine.location_status !== "ok" && <MarkLocation />}
-                    </span>
+                    ) : (
+                      <MarkLocation />
+                    )}
                   </dd>
                 </div>
                 <div className="col-span-2 sm:col-span-1">

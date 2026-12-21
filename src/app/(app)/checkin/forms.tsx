@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { Button, Field, Icon, Input, Notice, Select, DateField, TimeField, buttonClass, cx } from "@/components/ui";
+import { Badge, Button, Field, Icon, Input, Notice, Select, DateField, TimeField, buttonClass, cx } from "@/components/ui";
 import { Popover } from "@/components/ui/Popover";
 import { LEAVE_TYPES, leaveTypeLabel, type LeaveType } from "@/lib/leave";
 import { breakLabel, hm, workedHours, type Punch } from "@/lib/punches";
@@ -360,8 +360,8 @@ export function OfficeForm({ s }: { s: { office_name: string; office_lat: number
   );
 }
 
-/** The "Location not shared" pill as a button: asks first, then fetches the position again and updates today's check-in. */
-export function MarkLocation() {
+/** Option B: the "Location not shared" pill with a round refresh button beside it. The button asks first, then fetches the position again and updates today's check-in. */
+export function MarkLocation({ tone = "warning" }: { tone?: "warning" | "neutral" }) {
   const [pending, start] = useTransition();
   const [ask, setAsk] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -392,16 +392,19 @@ export function MarkLocation() {
   };
   return (
     <span className="inline-flex flex-col items-start">
-      <button
-        type="button"
-        onClick={() => setAsk((v) => !v)}
-        disabled={pending}
-        title="Mark location"
-        className="inline-flex items-center gap-1.5 rounded-full bg-warning/15 px-2.5 py-0.5 text-2xs font-medium text-warning hover:bg-warning/25 disabled:opacity-60"
-      >
-        Location not shared
-        <Icon name="rotate-cw" size={14} className={pending ? "animate-spin" : undefined} />
-      </button>
+      <span className="inline-flex items-center gap-2">
+        <Badge tone={tone}>Location not shared</Badge>
+        <button
+          type="button"
+          onClick={() => setAsk((v) => !v)}
+          disabled={pending}
+          title="Mark location"
+          aria-label="Mark location: refresh your location"
+          className="inline-flex size-6 items-center justify-center rounded-full border border-line-strong text-fg-secondary hover:bg-hover hover:text-fg disabled:opacity-60"
+        >
+          <Icon name="rotate-cw" size={14} className={pending ? "animate-spin" : undefined} />
+        </button>
+      </span>
       {ask && (
         <span role="alertdialog" className="mt-2 flex max-w-xs flex-col gap-2 rounded-lg border border-line-strong bg-surface p-3 text-xs text-fg">
           <span>Fetch your location again and mark it on today&apos;s check-in? Your browser may ask you to allow location.</span>

@@ -58,7 +58,7 @@ export function OfflineGate() {
         </div>
       )}
       {back && (
-        <div role="status" className="fixed bottom-4 left-1/2 z-[100] -translate-x-1/2 rounded-full border border-success/40 bg-surface px-4 py-2 text-sm text-fg shadow-lg">
+        <div role="status" className="fixed bottom-4 left-1/2 z-[100] -translate-x-1/2 rounded-full border border-success/40 bg-surface px-4 py-2 text-sm text-fg shadow-meld-lg">
           <span className="mr-2 inline-block size-2 rounded-full bg-success" />
           You&apos;re back online
         </div>

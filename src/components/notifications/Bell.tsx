@@ -77,7 +77,7 @@ export function Bell() {
         )}
       </button>
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-[22rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line-subtle bg-surface shadow-lg">
+        <div className="absolute right-0 z-50 mt-2 w-[22rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line-subtle bg-surface shadow-meld-lg">
           <div className="flex items-center justify-between border-b border-line-subtle px-4 py-3">
             <h2 className="text-sm font-semibold text-fg">Notifications</h2>
             {unread > 0 && (

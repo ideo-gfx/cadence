@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Meld design system tokens (https://meld-design-system.vercel.app, v1.12.5).
+ * Meld design system tokens (https://meldbyideo.vercel.app, v1.13.0).
  * Use these through the Tailwind names in @theme below (bg-surface, text-muted,
  * border-subtle, bg-primary…) or the components in src/components/ui.
  * Each colour is light-dark(light, dark). Dark is the default; <html data-theme>
@@ -65,6 +65,17 @@
   /* Elevation */
   --meld-shadow-sm: 0 2px 8px light-dark(rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0.3));
   --meld-shadow-md: 0 6px 20px light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.4));
+  --meld-shadow-lg: 0 12px 36px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.6));
+
+  /* Icon colours (Meld 1.13.0 icon tokens; brand uses Cadence's own pink) */
+  --icon-primary: light-dark(#171717, #f7f7f5);
+  --icon-secondary: light-dark(#5c5c5c, #cfcfcb);
+  --icon-muted: light-dark(#767676, #a3a39f);
+  --icon-disabled: light-dark(#a3a39f, #5c5c5c);
+  --icon-inverse: light-dark(#ffffff, #171717);
+  --icon-success: light-dark(#2e8b57, #3fa874);
+  --icon-warning: light-dark(#b87800, #d19a1e);
+  --icon-error: light-dark(#d93025, #e5534b);
 
   color-scheme: dark;
 }
@@ -126,6 +137,21 @@
 
   --shadow-meld-sm: var(--meld-shadow-sm);
   --shadow-meld-md: var(--meld-shadow-md);
+  --shadow-meld-lg: var(--meld-shadow-lg);
+
+  --color-icon: var(--icon-primary);
+  --color-icon-secondary: var(--icon-secondary);
+  --color-icon-muted: var(--icon-muted);
+  --color-icon-disabled: var(--icon-disabled);
+  --color-icon-inverse: var(--icon-inverse);
+  --color-icon-brand: var(--cadence-text);
+  --color-icon-success: var(--icon-success);
+  --color-icon-warning: var(--icon-warning);
+  --color-icon-error: var(--icon-error);
+
+  /* Meld motion: fast 150ms, standard easing */
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 
   /* Meld type scale */
   --text-2xs: 0.75rem;

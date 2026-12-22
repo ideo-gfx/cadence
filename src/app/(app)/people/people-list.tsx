@@ -54,7 +54,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-2xl rounded-xl border border-line-subtle bg-surface p-6 shadow-xl"
+        className="w-full max-w-2xl rounded-xl border border-line-subtle bg-surface p-6 shadow-meld-lg"
       >
         <div className="mb-5 flex items-start justify-between gap-4">
           <h2 className="text-lg font-semibold text-fg">{title}</h2>

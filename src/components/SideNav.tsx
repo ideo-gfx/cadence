@@ -140,8 +140,8 @@ export function SideNav({
         className={cx(
           "group/nav fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-line-subtle bg-surface transition-[transform,width,box-shadow] duration-300 ease-[cubic-bezier(0.2,0,0,1)] lg:z-10 lg:translate-x-0",
           // Collapsed: a narrow rail that glides open over the page while the pointer is on it.
-          collapsed ? "lg:w-16 lg:hover:w-60 lg:hover:shadow-xl" : "lg:w-60",
-          open ? "translate-x-0 shadow-xl" : "-translate-x-full",
+          collapsed ? "lg:w-16 lg:hover:w-60 lg:hover:shadow-meld-lg" : "lg:w-60",
+          open ? "translate-x-0 shadow-meld-lg" : "-translate-x-full",
         )}
       >
         <div className="flex h-16 shrink-0 items-center justify-between overflow-hidden px-5 lg:px-[17px]">

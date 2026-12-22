@@ -16,7 +16,7 @@ body,.m-bg{background:${dk.bg} !important}
 [style*="color:#6d6670"]{color:${dk.muted} !important}
 [style*="color:#b92d63"]{color:${dk.brand} !important}
 [style*="color:#dc2626"]{color:#f87171 !important}
-td[style*="background:#f8f6f9"]{background:${dk.subtle} !important}
+div[style*="background:#f8f6f9"]{background:${dk.subtle} !important}
 [style*="border-top:1px solid #e5dde5"]{border-top-color:${dk.line} !important}
 }`;
 const font = "font-family:Geist,'Segoe UI',Arial,Helvetica,sans-serif;";
@@ -25,15 +25,20 @@ export function mailButton(href: string, label: string) {
   return `<table role="presentation" cellspacing="0" cellpadding="0" style="margin:24px 0 0"><tr><td style="background:${MAIL.brand};border-radius:8px"><a href="${href}" style="${font}display:inline-block;padding:12px 22px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none">${esc(label)}</a></td></tr></table>`;
 }
 
-/** A big number with a caption, used for counts. */
+/** A big number with a caption, used for counts. Card only: mailStats places it with a real gap around it. */
 export function mailStat(value: string, caption: string) {
-  return `<td style="padding:14px 16px;background:${MAIL.surface};border-radius:10px;width:50%"><div style="${font}font-size:28px;font-weight:700;color:${MAIL.fg};line-height:1.1">${esc(value)}</div><div style="${font}margin-top:4px;font-size:13px;color:${MAIL.muted}">${esc(caption)}</div></td>`;
+  return `<div style="padding:14px 16px;background:${MAIL.surface};border-radius:10px"><div style="${font}font-size:28px;font-weight:700;color:${MAIL.fg};line-height:1.1">${esc(value)}</div><div style="${font}margin-top:4px;font-size:13px;color:${MAIL.muted}">${esc(caption)}</div></div>`;
 }
 
+/** Two cards per row. The gap is padding on the cells (not a spacer cell), so mail apps keep it. */
 export function mailStats(cells: string[]) {
   const rows: string[] = [];
-  for (let i = 0; i < cells.length; i += 2) rows.push(`<tr>${cells[i]}<td style="width:12px"></td>${cells[i + 1] ?? "<td></td>"}</tr>`);
-  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:20px 0 0;border-collapse:separate;border-spacing:0 12px">${rows.join("")}</table>`;
+  for (let i = 0; i < cells.length; i += 2) {
+    rows.push(
+      `<tr><td width="50%" valign="top" style="padding:0 8px 16px 0">${cells[i]}</td><td width="50%" valign="top" style="padding:0 0 16px 8px">${cells[i + 1] ?? ""}</td></tr>`,
+    );
+  }
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:20px 0 0;border-collapse:separate">${rows.join("")}</table>`;
 }
 
 /** Rows with a coloured dot, a title and an optional detail line. */

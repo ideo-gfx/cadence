@@ -11,6 +11,7 @@ import {
   checkIn,
   checkOut,
   checkOutWithHalfDay,
+  type PlaceInput,
   endBreak,
   leaveLeft,
   markLocation,
@@ -45,6 +46,18 @@ function Dialog({ title, onClose, children, wide }: { title: string; onClose: ()
   );
 }
 
+/** Reads the position for check-out. Never blocks the check-out: a refusal or a timeout is recorded as "not shared". */
+function readPlace(): Promise<PlaceInput> {
+  if (typeof navigator === "undefined" || !("geolocation" in navigator)) return Promise.resolve({ location: "unavailable" });
+  return new Promise((resolve) =>
+    navigator.geolocation.getCurrentPosition(
+      (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, location: "ok" }),
+      (err) => resolve({ location: err.code === err.PERMISSION_DENIED ? "denied" : "unavailable" }),
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 },
+    ),
+  );
+}
+
 export function CheckInButton({ checkedIn, checkedOut, offReason, dateLabel, onLeave = false, punch }: { checkedIn: boolean; checkedOut: boolean; offReason: string | null; dateLabel: string; onLeave?: boolean; punch?: PunchState }) {
   const [ask, setAsk] = useState(false);
   const [step, setStep] = useState<Step>(null);
@@ -69,6 +82,14 @@ export function CheckInButton({ checkedIn, checkedOut, offReason, dateLabel, onL
     if (step === "leave" && !left) leaveLeft().then(setLeft);
   }, [step, left]);
 
+  /** Runs a check-out action with the position read first, so the check-out location is saved. */
+  const runOut = (fn: (where: PlaceInput) => Promise<Result>) =>
+    start(async () => {
+      const r = await fn(await readPlace());
+      setMsg(r);
+      if (r.ok) setStep(null);
+    });
+
   /** Check out; under the full day it asks first. */
   const tryCheckOut = () => {
     setMenu(false);
@@ -76,7 +97,7 @@ export function CheckInButton({ checkedIn, checkedOut, offReason, dateLabel, onL
     const w = punch ? workedHours({ check_in_at: punch.checkInAt, check_out_at: null, break_minutes: punch.breakMinutes, on_break_since: punch.onBreakSince } as Punch) : WORKDAY_HOURS;
     setWorked(w);
     if (w < WORKDAY_HOURS) setStep("short");
-    else run(checkOut());
+    else runOut((w) => checkOut(w));
   };
 
   const doCheckIn = (confirmed = false) => {
@@ -236,10 +257,10 @@ export function CheckInButton({ checkedIn, checkedOut, offReason, dateLabel, onL
           {msg && !msg.ok && <Notice tone="danger" className="mt-3">{msg.message}</Notice>}
           <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
             <Button variant="secondary" onClick={() => setStep(null)}>Cancel</Button>
-            <button type="button" disabled={pending} onClick={() => run(checkOut())} className="px-2 text-sm font-medium text-brand-fg underline underline-offset-4 disabled:opacity-50">
+            <button type="button" disabled={pending} onClick={() => runOut((w) => checkOut(w))} className="px-2 text-sm font-medium text-brand-fg underline underline-offset-4 disabled:opacity-50">
               Check out without leave
             </button>
-            <Button disabled={pending} onClick={() => run(checkOutWithHalfDay(leaveType))}>
+            <Button disabled={pending} onClick={() => runOut((w) => checkOutWithHalfDay(leaveType, w))}>
               {pending ? "Sending…" : "Apply half-day leave & check out"}
             </Button>
           </div>

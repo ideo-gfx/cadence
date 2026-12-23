@@ -215,6 +215,9 @@ export function HomeView({ h, offToday, onLeave = false, dateLabel, hoursText, l
               )}
               {mine.on_break_since && <Badge tone="warning">{breakLabel[mine.break_kind ?? "short"]}</Badge>}
               <span>{mine.place ?? OFFICE_NAME}</span>
+              {mine.check_out_at && mine.out_location_status && (
+                <span>· Checked out {mine.out_location_status === "ok" ? `from ${mine.out_place ?? "an unnamed place"}` : "(location not shared)"}</span>
+              )}
             </>
           ) : onLeave ? (
             <Badge tone="secondary">On leave today</Badge>

@@ -5,12 +5,12 @@ import { hasGoals, seesCycles } from "@/lib/performance";
 import { accessLabel, accessOf } from "@/lib/people";
 import { SideNav, type NavSection } from "./SideNav";
 
-const homeLabel = { employee: "Today", manager: "Team", executive: "Reports" } as const;
+const homeLabel = { employee: "Timesheets", manager: "Team", executive: "Reports" } as const;
 
 /** The side navigation. Rendered once by the (app) layout so it doesn't reload between screens. */
 export function AppHeader({ profile, collapsed = false, hasChecklist = false }: { profile: Profile; collapsed?: boolean; hasChecklist?: boolean }) {
   const work: NavSection["items"] = [{ href: "/home", label: "Home", icon: "home" }];
-  if (profile.role !== "executive") work.push({ href: "/entry", label: "Today", icon: "today" });
+  if (profile.role !== "executive") work.push({ href: "/entry", label: "Timesheets", icon: "today" });
   if (profile.role !== "employee")
     work.push({ href: profile.role === "manager" ? "/team" : "/reports", label: homeLabel[profile.role], icon: profile.role === "manager" ? "team" : "reports" });
   if (profile.role !== "manager" && (profile.is_admin || profile.role === "executive" || profile.backup_for.length > 0))

@@ -66,9 +66,22 @@ export async function markLocation(input: { lat: number; lng: number; accuracy?:
   return { ok: true, message: "Location marked." };
 }
 
-export async function checkOut(): Promise<Result> {
+export type PlaceInput = { lat?: number; lng?: number; accuracy?: number; location: "ok" | "denied" | "unavailable" };
+
+export async function checkOut(input?: PlaceInput): Promise<Result> {
   if (!(await getProfile())) return { ok: false, message: "Your session ended. Sign in again." };
-  const { error } = await (await createClient()).rpc("check_out");
+  const supabase = await createClient();
+  let { error } = input
+    ? await supabase.rpc("check_out", {
+        p_lat: input.lat ?? null,
+        p_lng: input.lng ?? null,
+        p_accuracy: input.accuracy ?? null,
+        p_location: input.location,
+        p_place: input.location === "ok" && input.lat != null && input.lng != null ? await placeName(input.lat, input.lng) : null,
+      })
+    : await supabase.rpc("check_out");
+  // Migration 0045 not run yet: check out without the location.
+  if (error && input && /p_lat|p_location|check_out\(/.test(error.message)) ({ error } = await supabase.rpc("check_out"));
   if (error) return { ok: false, message: error.message };
   done();
   return { ok: true, message: "Checked out." };
@@ -107,7 +120,7 @@ export async function leaveLeft(): Promise<Partial<Record<LeaveType, number | nu
 }
 
 /** Leaving early: book a half-day leave for today, then check out. If the leave is refused, nothing else happens. */
-export async function checkOutWithHalfDay(type: LeaveType): Promise<Result> {
+export async function checkOutWithHalfDay(type: LeaveType, where?: PlaceInput): Promise<Result> {
   if (!(await getProfile())) return { ok: false, message: "Your session ended. Sign in again." };
   const form = new FormData();
   form.set("leave_type", type);
@@ -116,7 +129,7 @@ export async function checkOutWithHalfDay(type: LeaveType): Promise<Result> {
   form.set("reason", "Left early (half day), applied at check-out");
   const leave = await requestLeave(null, form);
   if (!leave?.ok) return { ok: false, message: leave?.message ?? "Couldn't apply the leave." };
-  const out = await checkOut();
+  const out = await checkOut(where);
   return out.ok ? { ok: true, message: `${leave.message} Checked out.` } : { ok: false, message: `Leave sent, but check-out failed: ${out.message}` };
 }
 

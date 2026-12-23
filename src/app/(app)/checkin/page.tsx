@@ -112,9 +112,23 @@ export default async function CheckInPage({
                 <div className="col-span-2 sm:col-span-1">
                   <dt className="text-xs text-muted">Location</dt>
                   <dd className="mt-1 text-fg">
+                    {mine.check_out_at && <span className="block text-xs text-muted">Check-in</span>}
                     {mine.place ?? "Not recorded"}
                     {mine.distance_m != null && (
                       <span className="block text-xs text-muted">{fmtDistance(mine.distance_m)} from {OFFICE_NAME}</span>
+                    )}
+                    {mine.check_out_at && (
+                      <span className="mt-2 block">
+                        <span className="block text-xs text-muted">Check-out</span>
+                        {mine.out_location_status === "ok"
+                          ? mine.out_place ?? "Place not found"
+                          : mine.out_location_status
+                            ? "Location not shared"
+                            : "Not recorded"}
+                        {mine.out_location_status === "ok" && mine.out_distance_m != null && (
+                          <span className="block text-xs text-muted">{fmtDistance(mine.out_distance_m)} from {OFFICE_NAME}</span>
+                        )}
+                      </span>
                     )}
                   </dd>
                 </div>

@@ -12,6 +12,11 @@ export type Punch = {
   distance_m: number | null;
   accuracy_m: number | null;
   place: string | null;
+  /** Migration 0045: where they checked out. Missing before it runs. */
+  out_location_status?: "ok" | "denied" | "unavailable" | null;
+  out_work_mode?: "office" | "wfh" | "unknown" | null;
+  out_distance_m?: number | null;
+  out_place?: string | null;
   /** Migration 0030. Missing before it runs. */
   break_minutes?: number;
   on_break_since?: string | null;

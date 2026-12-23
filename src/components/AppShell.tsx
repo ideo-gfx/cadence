@@ -32,7 +32,7 @@ export function AppHeader({ profile, collapsed = false, hasChecklist = false }: 
   if (hasGoals(profile)) work.push({ href: "/performance", label: "Performance", icon: "insights" });
   if (seesCycles(profile)) work.push({ href: "/performance/cycles", label: "Appraisal cycles", icon: "insights" });
 
-  work.push({ href: "/tickets", label: "Raise an Issue", icon: "tickets" });
+  work.push({ href: "/tickets", label: "Support", icon: "tickets" });
 
   const review: NavSection["items"] = [];
   if (profile.role !== "employee" || profile.is_admin) review.push({ href: "/insights", label: "Insights", icon: "insights" });

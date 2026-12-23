@@ -48,22 +48,22 @@ export const APP_HANDLER_EMAIL = "akshay.p@ideogfx.com";
 const HR_CATEGORIES: TicketCategory[] = ["payroll", "leave"];
 
 /** Can this person work on tickets in this category (see them, reply, assign, resolve)? */
-export function canHandle(p: Pick<Profile, "is_admin" | "is_hr" | "email">, category: TicketCategory): boolean {
-  if (p.is_admin) return true;
+export function canHandle(p: Pick<Profile, "is_admin" | "is_hr" | "email" | "role">, category: TicketCategory): boolean {
+  if (p.is_admin || p.role === "executive") return true; // admin and leadership handle every category
   if (HR_CATEGORIES.includes(category)) return p.is_hr;
   return p.email.toLowerCase() === APP_HANDLER_EMAIL;
 }
 /** Handles at least some category, so sees the queue. */
-export const isHandler = (p: Pick<Profile, "is_admin" | "is_hr" | "email">) =>
-  p.is_admin || p.is_hr || p.email.toLowerCase() === APP_HANDLER_EMAIL;
+export const isHandler = (p: Pick<Profile, "is_admin" | "is_hr" | "email" | "role">) =>
+  p.is_admin || p.role === "executive" || p.is_hr || p.email.toLowerCase() === APP_HANDLER_EMAIL;
 /** The categories a handler is responsible for. */
-export const handledCategories = (p: Pick<Profile, "is_admin" | "is_hr" | "email">) => categories.filter((c) => canHandle(p, c));
+export const handledCategories = (p: Pick<Profile, "is_admin" | "is_hr" | "email" | "role">) => categories.filter((c) => canHandle(p, c));
 
 /** Profile ids that should hear about a new ticket in this category. */
 export async function handlerIds(db: import("@supabase/supabase-js").SupabaseClient, category: TicketCategory): Promise<string[]> {
-  const { data } = await db.from("profiles").select("id, email, is_admin, is_hr").eq("active", true);
+  const { data } = await db.from("profiles").select("id, email, is_admin, is_hr, role").eq("active", true);
   return (data ?? [])
-    .filter((p) => canHandle({ is_admin: !!p.is_admin, is_hr: !!p.is_hr, email: String(p.email) }, category))
+    .filter((p) => canHandle({ is_admin: !!p.is_admin, is_hr: !!p.is_hr, email: String(p.email), role: p.role }, category))
     .map((p) => p.id as string);
 }
 

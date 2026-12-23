@@ -189,7 +189,9 @@ function HistoryLine({ r, today, s }: { r: HistoryRow; today: string; s: Attenda
         <td className="p-3">{fmtTime(p.check_in_at)}</td>
         <td className="p-3">{fmtTime(p.check_out_at)}</td>
         <td className="p-3">{p.check_out_at ? hm(workedHours(p)) : "—"}</td>
-        <td className="p-3">{p.location_status === "ok" ? modeLabel[p.work_mode] : "Not shared"}{p.place && <span className="block text-xs text-muted">{p.place}</span>}</td>
+        <td className="p-3">{p.location_status === "ok" ? modeLabel[p.work_mode] : "Not shared"}{p.place && <span className="block text-xs text-muted">In: {p.place}</span>}{p.check_out_at && p.out_location_status && (
+          <span className="block text-xs text-muted">Out: {p.out_location_status === "ok" ? p.out_place ?? modeLabel[p.out_work_mode ?? "unknown"] : "not shared"}</span>
+        )}</td>
         <td className="p-3">
           <span className="space-x-1">
             {r.off && <Badge tone="secondary">Worked on a day off</Badge>}

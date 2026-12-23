@@ -36,7 +36,7 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
     <AppShell
       title={queue ? "Tickets" : "My tickets"}
       description={queue ? "Everything raised in the categories you handle." : "Issues you raised, and where they stand."}
-      actions={<Link href="/tickets" className={buttonClass()}>Raise an Issue</Link>}
+      actions={<Link href="/tickets" className={buttonClass()}>New ticket</Link>}
     >
       {handler && (
         <div className="mb-4 flex flex-wrap gap-2">

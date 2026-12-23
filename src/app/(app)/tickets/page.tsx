@@ -17,8 +17,8 @@ export default async function RaiseIssuePage() {
   if (!profile) redirect("/");
   return (
     <AppShell
-      title="Raise an Issue"
-      description="Something broken, unclear or unfair? Tell us and follow it here."
+      title="Support"
+      description="Need help? Raise a ticket, attach proof and follow it here."
       actions={<Link href="/tickets/all" className={buttonClass({ variant: "secondary" })}>My tickets</Link>}
     >
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
@@ -31,7 +31,7 @@ export default async function RaiseIssuePage() {
             </ol>
           </Card>
           <Card className="p-5 text-sm text-fg-secondary">
-            Payroll and Leave tickets go to HR and admin. App problems, access and suggestions go to admin and the Cadence builder.
+            Every ticket reaches admin, leadership and the Cadence builder. Payroll and Leave tickets also go to HR.
           </Card>
         </div>
       </div>

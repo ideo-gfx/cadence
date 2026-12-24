@@ -91,6 +91,21 @@ export function progress({ form, companies, items }: Joining): { done: number; t
   return { done, total: need.length, left: need.length - done };
 }
 
+/** The required files still to upload, named for people. Matches what progress() counts. */
+export function missingFiles({ form, companies, items }: Joining): { title: string; detail?: string }[] {
+  const have = (slot: Slot, company: string | null = null) => items.some((i) => i.slot === slot && i.company_id === company && i.storage_path);
+  const out: { title: string; detail?: string }[] = (["aadhaar", "sslc", "puc", "ug", "ideo_letter"] as Slot[])
+    .filter((s) => !have(s))
+    .map((s) => ({ title: slotLabel[s] }));
+  if (!form.first_company) {
+    if (companies.length === 0) out.push({ title: "Previous company letters", detail: "Or tick that IDEO is your first company." });
+    for (const c of companies)
+      for (const s of ["exp_offer", "exp_relieving"] as Slot[])
+        if (!have(s, c.id)) out.push({ title: slotLabel[s], detail: c.company || "Previous company" });
+  }
+  return out;
+}
+
 /** One person's form. `ready` is false until migration 0046 has run. */
 export async function loadJoining(supabase: SupabaseClient, userId: string): Promise<{ ready: boolean; data: Joining | null }> {
   const [form, companies, items] = await Promise.all([

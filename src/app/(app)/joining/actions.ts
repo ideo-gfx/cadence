@@ -1,12 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { emailConfigured, isTestAccount, sendEach } from "@/lib/email";
+import { joiningInviteEmail, joiningReminderEmail } from "@/lib/joining-email";
 import { hrUsers, nameOf, notify } from "@/lib/notify";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import { vaultNotReady } from "@/lib/vault";
-import type { Slot } from "@/lib/joining";
+import { loadJoining, type Slot } from "@/lib/joining";
 
-export type Result = { ok: boolean; message: string; id?: string };
+export type Result = { ok: boolean; message: string; id?: string; warn?: boolean };
 
 const SETUP = "The joining form isn't switched on yet. Run supabase/migrations/0046_joining_form.sql in the Supabase SQL Editor.";
 
@@ -85,19 +87,50 @@ export async function submitForm(consent: boolean) {
 
 const ASK = { category: "documents" as const, title: "Fill in your joining form", body: "Upload your documents for background verification.", href: "/joining" };
 
+type Mail = { to: string; subject: string; html: string; text: string };
+
+/** Emails on GA only. Says what happened, so HR knows whether to share the link by hand. */
+async function mail(items: Mail[]): Promise<{ text: string; warn?: boolean }> {
+  const real = items.filter((i) => !isTestAccount(i.to));
+  if (real.length === 0) return { text: "No email for test accounts." };
+  if (!emailConfigured()) return { text: "Email goes out on GA only." };
+  try {
+    const { sent, error } = await sendEach(real);
+    if (error) {
+      console.error("[joining] email failed:", error);
+      return { text: `Emailed ${sent.length} of ${real.length}; the rest failed. Share the form link with them.`, warn: true };
+    }
+    return { text: "Email sent." };
+  } catch (e) {
+    console.error("[joining] email failed:", e);
+    return { text: "The email didn't go out. Share the form link instead.", warn: true };
+  }
+}
+
 export async function sendForms(userIds: string[]): Promise<Result> {
   const res = await call("joining_send", { p_users: userIds });
   if (!res.ok) return res;
   const sent = (res.data ?? []) as string[];
+  if (!sent.length) return { ok: true, message: "They already have the form." };
   await notify(sent, ASK);
-  return { ok: true, message: sent.length ? `Form sent to ${sent.length} ${sent.length === 1 ? "person" : "people"}.` : "They already have the form." };
+  const supabase = await createClient();
+  const { data: people } = await supabase.from("profiles").select("email, full_name").in("id", sent);
+  const note = await mail((people ?? []).map((p) => ({ to: p.email as string, ...joiningInviteEmail(p.full_name as string | null) })));
+  return { ok: true, message: `Form sent to ${sent.length} ${sent.length === 1 ? "person" : "people"}. ${note.text}`, warn: note.warn };
 }
 
 export async function remind(userId: string): Promise<Result> {
   const me = await getProfile();
   if (!me || !(me.is_admin || me.is_hr)) return { ok: false, message: "Only HR and admins can send reminders." };
+  const supabase = await createClient();
+  const [{ data }, { data: person }] = await Promise.all([
+    loadJoining(supabase, userId),
+    supabase.from("profiles").select("email, full_name, active").eq("id", userId).maybeSingle(),
+  ]);
+  if (!data || data.form.status === "submitted" || !person?.active) return { ok: false, message: "There is nothing to remind them about." };
   await notify([userId], { ...ASK, title: "Reminder: finish your joining form" });
-  return { ok: true, message: "Reminder sent." };
+  const note = await mail([{ to: person.email as string, ...joiningReminderEmail(person.full_name as string | null, data) }]);
+  return { ok: true, message: `Reminder sent. ${note.text}`, warn: note.warn };
 }
 
 export async function reviewItem(itemId: string, path: string, ok: boolean, note: string): Promise<Result> {

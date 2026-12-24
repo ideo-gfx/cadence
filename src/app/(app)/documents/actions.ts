@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { notify } from "@/lib/notify";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import { vaultNotReady, type BgvStatus, type DisputeStatus, type DocType } from "@/lib/vault";
 
@@ -154,6 +155,15 @@ export async function setBgv(userId: string, status: BgvStatus, note: string): P
       .from("bgv_status")
       .upsert({ user_id: userId, status, note: note.trim(), updated_by: me.id, updated_at: new Date().toISOString() });
     if (error) return fail(error);
+    if (status === "success" || status === "failed") {
+      await notify([userId], {
+        category: "documents",
+        title: status === "success" ? "Your background verification is complete" : "Background verification: please speak to HR",
+        href: "/documents/me",
+      }, me.id);
+    }
+    revalidatePath("/home");
+    revalidatePath(`/documents/${userId}/joining`);
     return done("Background verification updated.", userId);
   } catch (e) {
     return fail(e);

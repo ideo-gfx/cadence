@@ -96,8 +96,10 @@ export async function syncAutoTasks(db: SupabaseClient, checklistId: string) {
   };
   const keys = new Set(open.map((t) => t.auto_key as string));
   const ok: Record<string, boolean> = { account_created: true, resignation: true };
-  if (keys.has("offer_letter")) ok.offer_letter = await has("vault_documents", (q) => q.eq("doc_type", "offer_letter"));
-  if (keys.has("id_docs")) ok.id_docs = await has("vault_documents", (q) => q.eq("doc_type", "id_proof"));
+  // A file from the joining form counts only once HR has verified it.
+  const verified = (slot: string) => has("joining_items", (q) => q.eq("slot", slot).eq("status", "verified"));
+  if (keys.has("offer_letter")) ok.offer_letter = (await has("vault_documents", (q) => q.eq("doc_type", "offer_letter"))) || (await verified("ideo_letter"));
+  if (keys.has("id_docs")) ok.id_docs = (await has("vault_documents", (q) => q.eq("doc_type", "id_proof"))) || (await verified("aadhaar"));
   if (keys.has("bgv_started")) ok.bgv_started = await has("bgv_status", (q) => q.neq("status", "not_started"));
   if (keys.has("welcome_email")) ok.welcome_email = await has("welcome_emails");
   if (keys.has("cpin")) ok.cpin = await has("cpins");

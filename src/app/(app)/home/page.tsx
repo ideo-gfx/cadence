@@ -2,6 +2,9 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { loadHome, levelLabel, type HomeData } from "@/lib/home";
 import { approvedLeaveOn } from "@/lib/punches";
+import { BgvProgress } from "@/components/BgvProgress";
+import { loadJoining } from "@/lib/joining";
+import type { Bgv } from "@/lib/vault";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import { dayOffReason, formatDay, teamToday } from "@/lib/workday";
 import { HomeView } from "./view";
@@ -25,6 +28,13 @@ export default async function HomePage() {
   const s = h.settings;
   const { data: hol } = await supabase.from("holidays").select("name").eq("holiday_date", today).maybeSingle();
   const offToday = dayOffReason(today, hol?.name);
+  // Background verification card: until a month after HR finishes.
+  const [{ data: joining }, { data: bgvRow }] = await Promise.all([
+    loadJoining(supabase, me.id),
+    supabase.from("bgv_status").select("*").eq("user_id", me.id).maybeSingle(),
+  ]);
+  const bgv = bgvRow as Bgv | null;
+  const showBgv = joining && !(joining.form.status === "submitted" && bgv?.status === "success" && Date.parse(today) - Date.parse(bgv.updated_at) > 30 * 86400000);
   const onLeave = (await approvedLeaveOn(supabase, me.id, today)) === "full";
   const dateLabel = formatDay(today, { weekday: "long", day: "numeric", month: "long" });
   const hoursText = s ? `${clock(s.shift_start)} to ${clock(s.shift_end)}` : "10 AM to 7 PM";
@@ -39,6 +49,7 @@ export default async function HomePage() {
       title={`${greeting()}, ${firstName(me.full_name, me.email)}`}
       description={`${dateLabel} · Office hours ${hoursText} · ${levelLabel[h.level]}`}
     >
+      {showBgv && <div className="mb-4"><BgvProgress data={joining} bgv={bgv} /></div>}
       <HomeView h={h} onLeave={onLeave} offToday={offToday} dateLabel={dateLabel} hoursText={hoursText} lateAfter={lateAfter} />
     </AppShell>
   );

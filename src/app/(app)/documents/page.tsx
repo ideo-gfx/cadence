@@ -6,9 +6,10 @@ import { createClient, getProfile } from "@/lib/supabase/server";
 import { teamToday } from "@/lib/workday";
 import { bgvLabel, bgvTone, dayLabel, daysLeft, disputeLabel, disputeTone, vaultNotReady, type Bgv, type Dispute, type VaultDoc } from "@/lib/vault";
 import { DisputeActions } from "./forms";
+import { JoiningTracker } from "./JoiningTracker";
 import { Policies } from "./Policies";
 
-const TABS = [["people", "People"], ["disputes", "Disputes"], ["bgv", "BGV status"], ["policies", "Policies"]] as const;
+const TABS = [["joining", "Joining forms"], ["people", "People"], ["disputes", "Disputes"], ["bgv", "BGV status"], ["policies", "Policies"]] as const;
 
 export default async function DocumentsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const profile = await getProfile();
@@ -17,7 +18,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
   if (!sees) redirect("/documents/me");
   const edits = profile.is_admin || profile.is_hr;
   const { tab: asked } = await searchParams;
-  const tab = TABS.some(([k]) => k === asked) ? asked! : "disputes";
+  const tab = TABS.some(([k]) => k === asked) ? asked! : "joining";
 
   const supabase = await createClient();
   const [people, disputes, bgv, docs] = await Promise.all([
@@ -58,6 +59,8 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
         ))}
         <Link href="/documents/me" className="ml-auto px-3.5 py-2 text-sm text-brand-fg">My documents<Icon name="arrow-right" size={16} className="ml-1 inline align-[-3px]" /></Link>
       </div>
+
+      {tab === "joining" && <JoiningTracker people={list} bgv={bs} edits={edits} />}
 
       {tab === "people" && (
         <Card className="overflow-x-auto"><table className="w-full min-w-[34rem] text-sm"><tbody>

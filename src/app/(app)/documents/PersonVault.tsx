@@ -9,7 +9,7 @@ import { BgvControl, EntryForm, RaiseIssue, RemoveButton, UploadForm } from "./f
 const SETUP = "Run supabase/migrations/0021_documents_vault.sql once in the Supabase SQL Editor, then refresh this page.";
 
 /** One person's vault. HR and admins edit; the person themselves only views and raises issues. */
-export async function PersonVault({ userId, editable, own }: { userId: string; editable: boolean; own: boolean }) {
+export async function PersonVault({ userId, editable, own, hideBgv = false }: { userId: string; editable: boolean; own: boolean; hideBgv?: boolean }) {
   const supabase = await createClient();
   const v = await loadPerson(supabase, userId);
   if (!v.ready) return <EmptyState title="The vault isn't switched on yet">{SETUP}</EmptyState>;
@@ -26,7 +26,7 @@ export async function PersonVault({ userId, editable, own }: { userId: string; e
 
   return (
     <div className="space-y-5">
-      <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
+      {!hideBgv && <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
         <div>
           <div className="font-semibold text-fg">Background verification (BGV)</div>
           <div className="mt-0.5 text-sm text-muted">
@@ -34,7 +34,7 @@ export async function PersonVault({ userId, editable, own }: { userId: string; e
           </div>
         </div>
         {editable ? <BgvControl userId={userId} status={status} note={v.bgv?.note ?? ""} /> : <Badge tone={bgvTone[status]}>{bgvLabel[status]}</Badge>}
-      </Card>
+      </Card>}
 
       <Card className="overflow-x-auto">
         <div className="px-5 pt-4"><h3 className="font-semibold text-fg">Documents</h3>

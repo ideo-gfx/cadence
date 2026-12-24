@@ -8,6 +8,7 @@ import { teamToday } from "@/lib/workday";
 import { emailConfigured, isTestAccount, sendEach } from "@/lib/email";
 import { welcomeEmail } from "@/lib/welcome-email";
 import { ensureChecklists } from "@/lib/checklists";
+import { xmasGreeting } from "@/lib/jobs";
 
 export type ActionState = { ok: boolean; message: string } | null;
 
@@ -347,4 +348,12 @@ export async function sendWelcomeEmails(): Promise<ActionState> {
   if (res.error) return { ok: false, message: `Sent ${res.sent}, then Resend stopped: ${res.error}` };
   const left = todo.length - res.sent;
   return { ok: true, message: `Sent to ${res.sent} ${res.sent === 1 ? "person" : "people"}.${left ? ` ${left} left: click again tomorrow.` : ""}` };
+}
+
+/** Sends the 24 Dec 2026 Christmas greeting by hand (admins only). Same once-only stamp as the cron. */
+export async function sendXmasGreeting(): Promise<ActionState> {
+  await requireAdmin();
+  if (!emailConfigured()) return { ok: false, message: "Email is off here. It only sends on GA." };
+  const r = await xmasGreeting(createAdminClient(), teamToday());
+  return { ok: r.status === "done", message: r.detail };
 }

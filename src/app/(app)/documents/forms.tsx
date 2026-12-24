@@ -155,7 +155,12 @@ export function BgvControl({ userId, status, note }: { userId: string; status: B
   const [state, setState] = useState<ActionState>(null);
   const [pending, start] = useTransition();
   const [n, setN] = useState(note);
-  const set = (s: BgvStatus) => start(async () => setState(await setBgv(userId, s, n)));
+  // Reload after saving: refreshing in place sometimes left the highlighted status one click behind.
+  const set = (s: BgvStatus) => start(async () => {
+    const r = await setBgv(userId, s, n);
+    setState(r);
+    if (r?.ok) window.location.reload();
+  });
   return (
     <div className="flex flex-col items-end gap-2">
       <div className="inline-flex overflow-hidden rounded-lg border border-control">

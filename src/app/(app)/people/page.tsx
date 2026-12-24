@@ -106,7 +106,7 @@ export default async function PeoplePage() {
           ? "Everyone in Cadence: their status, details and reporting manager."
           : "Everyone in Cadence. You keep their employee details; roles and reporting managers are set by an admin."
       }
-      actions={!isAdmin ? undefined : <div className="flex items-center gap-3">{today === "2026-12-24" && <XmasGreetingButton />}<WelcomeEmailButton /><AddMember managers={managers} isAdmin={isAdmin} detailsReady={detailsReady} ranksReady={ranksReady} today={today} /></div>}
+      actions={<div className="flex items-center gap-3">{today === "2026-12-24" && <XmasGreetingButton />}{isAdmin && <WelcomeEmailButton />}{isAdmin && <AddMember managers={managers} isAdmin={isAdmin} detailsReady={detailsReady} ranksReady={ranksReady} today={today} />}</div>}
     >
       <ProfileRequests requests={pendingChanges} />
       <PeopleList

@@ -350,9 +350,9 @@ export async function sendWelcomeEmails(): Promise<ActionState> {
   return { ok: true, message: `Sent to ${res.sent} ${res.sent === 1 ? "person" : "people"}.${left ? ` ${left} left: click again tomorrow.` : ""}` };
 }
 
-/** Sends the 24 Dec 2026 Christmas greeting by hand (admins only). Same once-only stamp as the cron. */
+/** Sends the 24 Dec 2026 Christmas greeting by hand (HR or admin). Same once-only stamp as the cron. */
 export async function sendXmasGreeting(): Promise<ActionState> {
-  await requireAdmin();
+  await requireAdminOrHr();
   if (!emailConfigured()) return { ok: false, message: "Email is off here. It only sends on GA." };
   const r = await xmasGreeting(createAdminClient(), teamToday());
   return { ok: r.status === "done", message: r.detail };

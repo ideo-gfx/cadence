@@ -6,6 +6,7 @@ import { accessLabel, accessOf } from "@/lib/people";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import { EMAIL_DIGEST, LOCKED_ALERTS, OPTIONAL_CATEGORIES } from "@/lib/notify";
 import { THEME_COOKIE, parseTheme } from "@/lib/theme";
+import { InstallApp } from "./InstallApp";
 import { BirthdayForm } from "../announcements/forms";
 import { CancelRequest, DesktopAlerts, NotificationToggle, PasswordForm, ProfileForm, ThemeChoice } from "./forms";
 
@@ -81,6 +82,12 @@ export default async function SettingsPage() {
           <h2 className="text-md font-semibold text-fg">Appearance</h2>
           <p className="mt-1 text-sm text-fg-secondary">Choose how Cadence looks on this browser.</p>
           <ThemeChoice initial={theme} />
+        </Card>
+
+        <Card id="install-app" className="scroll-mt-20 p-5">
+          <h2 className="text-md font-semibold text-fg">Install App</h2>
+          <p className="mb-3 mt-1 text-sm text-fg-secondary">Use Cadence like a phone app, on Android or iPhone.</p>
+          <InstallApp />
         </Card>
 
         <Card className="p-5">

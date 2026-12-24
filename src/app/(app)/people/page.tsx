@@ -5,7 +5,7 @@ import { statusOf } from "@/lib/people";
 import { canEditPerson } from "@/lib/people";
 import { teamToday } from "@/lib/workday";
 import { ProfileRequests, type PendingChange } from "./profile-requests";
-import { WelcomeEmailButton } from "./welcome-button";
+import { WelcomeEmailButton, XmasGreetingButton } from "./welcome-button";
 import { AddMember, PeopleList, type ManagerOption, type PersonView } from "./people-list";
 
 export default async function PeoplePage() {
@@ -106,7 +106,7 @@ export default async function PeoplePage() {
           ? "Everyone in Cadence: their status, details and reporting manager."
           : "Everyone in Cadence. You keep their employee details; roles and reporting managers are set by an admin."
       }
-      actions={!isAdmin ? undefined : <div className="flex items-center gap-3"><WelcomeEmailButton /><AddMember managers={managers} isAdmin={isAdmin} detailsReady={detailsReady} ranksReady={ranksReady} today={today} /></div>}
+      actions={!isAdmin ? undefined : <div className="flex items-center gap-3">{today === "2026-12-24" && <XmasGreetingButton />}<WelcomeEmailButton /><AddMember managers={managers} isAdmin={isAdmin} detailsReady={detailsReady} ranksReady={ranksReady} today={today} /></div>}
     >
       <ProfileRequests requests={pendingChanges} />
       <PeopleList

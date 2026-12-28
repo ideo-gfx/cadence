@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -15,14 +16,14 @@ export default async function ReviewDetail({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const db = createAdminClient();
   const { data: r, error } = await db.from("perf_reviews").select("*").eq("id", id).maybeSingle();
-  if (error && perfNotReady(error)) redirect("/performance");
+  if (error && perfNotReady(error)) return <Forward to="/performance" />;
   const review = r as Review | null;
   if (!review) notFound();
   const mine = review.employee_id === me.id;
   const manager = review.manager_id === me.id || me.backup_for.includes(review.manager_id ?? "");
   const exec = isExec(me);
   if (!mine && !manager && !exec && !me.is_hr && !me.is_admin) notFound();
-  if (mine && !manager) redirect("/performance");
+  if (mine && !manager) return <Forward to="/performance" />;
   const [{ data: c }, { data: g }, { data: e }] = await Promise.all([
     db.from("perf_cycles").select("*").eq("id", review.cycle_id).maybeSingle(),
     db.from("perf_goals").select("*").eq("review_id", id).order("position"),

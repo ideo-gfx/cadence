@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -54,7 +55,7 @@ export default async function TeamPage({
   const profile = await getProfile();
   if (!profile) redirect("/");
   const reviewer = canReviewDays(profile);
-  if (!reviewer && !profile.is_admin) redirect(homeFor[profile.role]);
+  if (!reviewer && !profile.is_admin) return <Forward to={homeFor[profile.role]} />;
 
   const { date: asked, scope: askedScope, view: askedView } = await searchParams;
   const today = teamToday();

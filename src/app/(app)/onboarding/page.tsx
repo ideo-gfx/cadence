@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -19,7 +20,7 @@ export default async function OnboardingBoard({ searchParams }: { searchParams: 
   const me = await getProfile();
   if (!me) redirect("/");
   const all = canViewAllChecklists(me);
-  if (!all && me.role !== "manager" && me.backup_for.length === 0) redirect("/my-checklist");
+  if (!all && me.role !== "manager" && me.backup_for.length === 0) return <Forward to="/my-checklist" />;
   const manage = canManageChecklists(me);
   const { tab: asked } = await searchParams;
   const tab = TABS.some(([k]) => k === asked) ? asked! : "all";

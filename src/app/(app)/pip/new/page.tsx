@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { Card, EmptyState } from "@/components/ui";
@@ -10,7 +11,7 @@ import { PipForm } from "../PipForm";
 export default async function NewPipPage() {
   const me = await getProfile();
   if (!me) redirect("/");
-  if (!canCreatePip(me)) redirect("/pip");
+  if (!canCreatePip(me)) return <Forward to="/pip" />;
   const db = createAdminClient();
   const [{ data: reports }, { data: open }] = await Promise.all([
     db.from("profiles").select("id, full_name, email").eq("manager_id", me.id).eq("active", true).order("full_name"),

@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -15,7 +16,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
   const profile = await getProfile();
   if (!profile) redirect("/");
   const sees = profile.is_admin || profile.is_hr || profile.role === "executive";
-  if (!sees) redirect("/documents/me");
+  if (!sees) return <Forward to="/documents/me" />;
   const edits = profile.is_admin || profile.is_hr;
   const { tab: asked } = await searchParams;
   const tab = TABS.some(([k]) => k === asked) ? asked! : "joining";
@@ -51,7 +52,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
           <Card key={l} className="p-4"><div className="text-sm text-muted">{l}</div><div className="mt-1 text-2xl font-semibold text-fg">{v}</div></Card>
         ))}
       </div>
-      <div className="mb-5 flex gap-1 border-b border-line-subtle">
+      <div className="mb-5 flex gap-1 overflow-x-auto whitespace-nowrap border-b border-line-subtle">
         {TABS.map(([k, label]) => (
           <Link key={k} href={`/documents?tab=${k}`} className={`-mb-px px-3.5 py-2 text-sm ${tab === k ? "border-b-2 border-primary text-brand-fg" : "text-fg-secondary"}`}>
             {label}{k === "disputes" && openCount > 0 ? ` (${openCount})` : ""}

@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import Link from "next/link";
 import { Icon, buttonClass } from "@/components/ui";
 import { notFound, redirect } from "next/navigation";
@@ -9,9 +10,9 @@ export default async function PersonDocumentsPage({ params }: { params: Promise<
   const profile = await getProfile();
   if (!profile) redirect("/");
   const { id } = await params;
-  if (id === profile.id) redirect("/documents/me");
+  if (id === profile.id) return <Forward to="/documents/me" />;
   const sees = profile.is_admin || profile.is_hr || profile.role === "executive";
-  if (!sees) redirect("/documents");
+  if (!sees) return <Forward to="/documents" />;
   const supabase = await createClient();
   const { data: p } = await supabase.from("profiles").select("full_name, email, employee_code, designation, joined_on").eq("id", id).maybeSingle();
   if (!p) notFound();

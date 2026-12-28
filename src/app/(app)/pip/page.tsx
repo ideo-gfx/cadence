@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -25,7 +26,7 @@ export default async function PipPage({ searchParams }: { searchParams: Promise<
   const me = await getProfile();
   if (!me) redirect("/");
   // Not for admin or leadership (leadership decides concerns on their own screen).
-  if (!hasPipSection(me)) redirect(me.role === "executive" ? "/pip/approvals" : "/home");
+  if (!hasPipSection(me)) return <Forward to={me.role === "executive" ? "/pip/approvals" : "/home"} />;
   const { tab } = await searchParams;
   const isManager = canCreatePip(me);
   const db = createAdminClient();

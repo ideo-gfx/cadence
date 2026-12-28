@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { Badge, Card, Eyebrow } from "@/components/ui";
@@ -12,10 +13,10 @@ const when = (iso: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric",
 export default async function PipConcerns() {
   const me = await getProfile();
   if (!me) redirect("/");
-  if (!isLeadership(me)) redirect("/home");
+  if (!isLeadership(me)) return <Forward to="/home" />;
   const db = createAdminClient();
   const { data, error } = await db.from("pip_concerns").select("*").neq("status", "pending_manager").order("created_at", { ascending: false });
-  if (error && pipNotReady(error)) redirect("/home");
+  if (error && pipNotReady(error)) return <Forward to="/home" />;
   const list = (data ?? []) as Concern[];
   const ids = [...new Set(list.flatMap((c) => [c.employee_id, c.manager_id].filter(Boolean) as string[]))];
   const { data: ps } = ids.length ? await db.from("profiles").select("id, full_name").in("id", ids) : { data: [] };

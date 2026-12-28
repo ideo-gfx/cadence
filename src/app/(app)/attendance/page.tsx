@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -16,7 +17,7 @@ export default async function AttendancePage({
 }) {
   const profile = await getProfile();
   if (!profile) redirect("/");
-  if (!canSeeAttendance(profile)) redirect(homeFor[profile.role]);
+  if (!canSeeAttendance(profile)) return <Forward to={homeFor[profile.role]} />;
 
   const { month: asked, person } = await searchParams;
   const today = teamToday();

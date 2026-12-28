@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -10,7 +11,7 @@ import { TemplateForm } from "../Controls";
 export default async function Templates({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
   const me = await getProfile();
   if (!me) redirect("/");
-  if (!canManageChecklists(me)) redirect("/onboarding");
+  if (!canManageChecklists(me)) return <Forward to="/onboarding" />;
   const { kind: asked } = await searchParams;
   const kind: ChecklistKind = asked === "offboarding" ? "offboarding" : "onboarding";
   const { data, error } = await createAdminClient().from("checklist_template_tasks").select("*").eq("kind", kind).order("position");

@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -45,7 +46,7 @@ const shortDate = (d: string) => formatDay(d, { day: "numeric", month: "short" }
 export default async function HrSummaryPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   const profile = await getProfile();
   if (!profile) redirect("/");
-  if (!canManageLeave(profile)) redirect(homeFor[profile.role]);
+  if (!canManageLeave(profile)) return <Forward to={homeFor[profile.role]} />;
 
   const { month: asked } = await searchParams;
   const today = teamToday();

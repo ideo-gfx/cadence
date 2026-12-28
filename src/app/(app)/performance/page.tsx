@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -12,7 +13,7 @@ import { SelfForm } from "./Forms";
 export default async function Performance() {
   const me = await getProfile();
   if (!me) redirect("/");
-  if (!hasGoals(me)) redirect("/performance/cycles");
+  if (!hasGoals(me)) return <Forward to="/performance/cycles" />;
   const db = createAdminClient();
   const { data: mineRows, error } = await db.from("perf_reviews").select("*").eq("employee_id", me.id).order("created_at", { ascending: false }).limit(1);
   if (error && perfNotReady(error)) {

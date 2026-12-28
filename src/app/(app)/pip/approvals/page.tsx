@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -13,14 +14,14 @@ const when = (iso: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric",
 export default async function PipApprovals() {
   const me = await getProfile();
   if (!me) redirect("/");
-  if (!isLeadership(me)) redirect("/home");
+  if (!isLeadership(me)) return <Forward to="/home" />;
   const db = createAdminClient();
   const [{ data: waitingRows, error }, { data: decidedRows }, { data: allRows }] = await Promise.all([
     db.from("pips").select("*").eq("status", "awaiting_leadership").order("created_at", { ascending: true }),
     db.from("pips").select("*").not("leadership_decided_at", "is", null).order("leadership_decided_at", { ascending: false }).limit(20),
     db.from("pips").select("*").not("status", "in", "(draft,awaiting_leadership)").order("created_at", { ascending: false }),
   ]);
-  if (error && (pipNotReady(error) || /status|leadership/.test(error.message))) redirect("/home");
+  if (error && (pipNotReady(error) || /status|leadership/.test(error.message))) return <Forward to="/home" />;
   const waiting = (waitingRows ?? []) as Pip[];
   const decided = (decidedRows ?? []) as (Pip & { leadership_decided_at: string })[];
   const everything = (allRows ?? []) as Pip[];

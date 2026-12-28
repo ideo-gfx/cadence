@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -19,7 +20,7 @@ const tally = (items: string[]) => {
 export default async function UsagePage({ searchParams }: { searchParams: Promise<{ days?: string; env?: string; page?: string }> }) {
   const profile = await getProfile();
   if (!profile) redirect("/");
-  if (!canSeeUsage(profile)) redirect(homeFor[profile.role]);
+  if (!canSeeUsage(profile)) return <Forward to={homeFor[profile.role]} />;
 
   const q = await searchParams;
   const days = q.days === "30" ? 30 : q.days === "1" ? 1 : 7;

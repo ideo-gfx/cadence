@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import Link from "next/link";
 import { accessLabel, accessOf } from "@/lib/people";
 import { redirect } from "next/navigation";
@@ -40,7 +41,7 @@ function rangeLabel(d: Delegation, today: string) {
 export default async function AccessPage() {
   const profile = await getProfile();
   if (!profile) redirect("/");
-  if (!(profile.role === "manager" || profile.is_admin)) redirect(homeFor[profile.role]);
+  if (!(profile.role === "manager" || profile.is_admin)) return <Forward to={homeFor[profile.role]} />;
 
   const today = teamToday();
   const supabase = await createClient();

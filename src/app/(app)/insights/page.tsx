@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -52,7 +53,7 @@ const dateInTeamZone = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZ
 export default async function InsightsPage({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
   const profile = await getProfile();
   if (!profile) redirect("/");
-  if (profile.role === "employee" && !profile.is_admin) redirect(homeFor[profile.role]);
+  if (profile.role === "employee" && !profile.is_admin) return <Forward to={homeFor[profile.role]} />;
 
   const { range: asked } = await searchParams;
   const range: Range = asked && asked in rangeLabel ? (asked as Range) : "this-week";

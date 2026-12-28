@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import Link from "next/link";
 import { Icon } from "@/components/ui";
 import { notFound, redirect } from "next/navigation";
@@ -9,9 +10,9 @@ export default async function PersonPayrollPage({ params }: { params: Promise<{ 
   const profile = await getProfile();
   if (!profile) redirect("/");
   const { id } = await params;
-  if (id === profile.id) redirect("/payroll/me");
+  if (id === profile.id) return <Forward to="/payroll/me" />;
   const sees = profile.is_admin || profile.is_hr || profile.role === "executive";
-  if (!sees) redirect("/payroll");
+  if (!sees) return <Forward to="/payroll" />;
   const supabase = await createClient();
   const { data: person } = await supabase.from("profiles").select("full_name, email, employee_code, designation").eq("id", id).maybeSingle();
   if (!person) notFound();

@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -13,7 +14,7 @@ const tones: Record<Tone, "success" | "warning" | "danger" | "info" | "primary">
 export default async function AuditPage({ searchParams }: { searchParams: Promise<{ cat?: string; days?: string; person?: string; p?: string }> }) {
   const me = await getProfile();
   if (!me) redirect("/");
-  if (!canSeeAudit(me)) redirect(homeFor[me.role]);
+  if (!canSeeAudit(me)) return <Forward to={homeFor[me.role]} />;
 
   const q = await searchParams;
   const all = seesAllAudit(me);

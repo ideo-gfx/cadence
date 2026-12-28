@@ -413,7 +413,7 @@ export default async function LeavePage() {
                 ]}
               />
             </div>
-            {/* 2027's opening balances come from the old leave tracker: Cadence has no full 2026 to work them out from. */}
+            {/* HR enters 2027's opening balances by hand: Cadence only has leave from December 2026. */}
             {year >= 2028 && (
               <div className="p-5">
                 <h3 className="text-sm font-semibold text-fg">Carry forward</h3>

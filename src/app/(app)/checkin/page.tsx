@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { Badge, Card, EmptyState, Eyebrow, buttonClass } from "@/components/ui";
 import {
-  OFFICE_NAME, fmtDistance, fmtTime, approvedLeaveOn, hm, isLate, kindLabel, lateByMinutes, modeLabel, workedHours,
+  OFFICE_NAME, fmtDistance, fmtTime, fullDayLeaveOn, hm, isLate, kindLabel, lateByMinutes, modeLabel, workedHours,
   type AttendanceSettings, type Punch, type Regularisation,
 } from "@/lib/punches";
 import { createClient, getProfile } from "@/lib/supabase/server";
@@ -60,7 +60,8 @@ export default async function CheckInPage({
     lastDay: me.last_working_day,
   });
   const offToday = dayOffReason(today, holidays.get(today));
-  const onLeave = (await approvedLeaveOn(supabase, me.id, today)) === "full";
+  const leave = await fullDayLeaveOn(supabase, me.id, today);
+  const onLeave = !!leave;
   const canSetOffice = me.is_admin || me.is_hr;
 
   // Requests waiting for me to decide. RLS already limits these to people I can see.
@@ -93,7 +94,7 @@ export default async function CheckInPage({
           <div className="min-w-0 flex-1 basis-80">
             <Eyebrow>Today</Eyebrow>
             <p className="mt-1 text-2xl font-semibold text-fg">
-              {mine?.check_in_at ? `Checked in ${fmtTime(mine.check_in_at)}` : "Not checked in yet"}
+              {mine?.check_in_at ? `Checked in ${fmtTime(mine.check_in_at)}` : leave ? "You are on leave today" : "Not checked in yet"}
             </p>
             {mine?.check_in_at && (
               <dl className="mt-4 grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:grid-cols-4">
@@ -165,7 +166,7 @@ export default async function CheckInPage({
               </p>
             )}
           </div>
-          <CheckInButton checkedIn={!!mine?.check_in_at} checkedOut={!!mine?.check_out_at} offReason={offToday} onLeave={onLeave} punch={mine?.check_in_at ? { checkInAt: mine.check_in_at, breakMinutes: mine.break_minutes ?? 0, onBreakSince: mine.on_break_since ?? null } : undefined} dateLabel={formatDay(today, { weekday: "long", day: "numeric", month: "long" })} />
+          <CheckInButton checkedIn={!!mine?.check_in_at} checkedOut={!!mine?.check_out_at} offReason={offToday} leave={leave} punch={mine?.check_in_at ? { checkInAt: mine.check_in_at, breakMinutes: mine.break_minutes ?? 0, onBreakSince: mine.on_break_since ?? null } : undefined} dateLabel={formatDay(today, { weekday: "long", day: "numeric", month: "long" })} />
         </div>
       </Card>
 

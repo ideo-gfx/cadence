@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { sendPush } from "@/lib/push";
 
 export type NotifyCategory = "timesheet" | "leave" | "profile" | "payroll" | "attendance" | "documents" | "expenses" | "reminder" | "system";
 
@@ -49,6 +50,7 @@ export async function notify(userIds: (string | null | undefined)[], alert: Aler
     await db.from("notifications").insert(
       targets.map((user_id) => ({ user_id, category: alert.category, title: alert.title, body: alert.body ?? "", href: alert.href ?? null })),
     );
+    await sendPush(db, targets, alert);
   } catch (e) {
     console.error("[notify] failed:", e);
   }

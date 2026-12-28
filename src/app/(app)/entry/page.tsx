@@ -3,7 +3,7 @@ import { AppShell } from "@/components/AppShell";
 import Link from "next/link";
 import { Badge, Card, Eyebrow, Notice } from "@/components/ui";
 import { DayPicker } from "@/components/DayPicker";
-import { approvedLeaveOn } from "@/lib/punches";
+import { approvedLeaveOn, fullDayLeaveOn, halfDayLeaveOn, onLeaveText } from "@/lib/punches";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import {
   BACKFILL_DAYS,
@@ -105,7 +105,8 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
 
   // Any past day can be filled in; a submitted or approved one is locked.
   const editable = day ? day.state === "draft" || day.state === "returned" : true;
-  const onFullLeave = leaveOn === "full";
+  const fullLeave = await fullDayLeaveOn(supabase, profile.id, date);
+  const halfLeave = await halfDayLeaveOn(supabase, profile.id, date);
 
   const saved: SavedDay | null = day && {
     status: day.status,
@@ -157,7 +158,7 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
         nextHref={end === today ? null : href(date, nextEnd)}
         todayHref={date === today && inView ? null : "/entry"}
         stateLabel={day?.state ?? null}
-        isEditable={editable}
+        isEditable={editable && !fullLeave}
       />
 
       {pending.length > 0 && (
@@ -185,22 +186,26 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
         </Card>
       )}
 
-      {onFullLeave && (
+      {fullLeave && (
         <Notice tone="info" className="mb-4">
-          You&apos;re on approved leave on this day, so there is no timesheet to fill.
+          {onLeaveText(fullLeave, "fill the timesheet")}
         </Notice>
       )}
-      <DayForm
-        key={`${date}-${day?.state ?? "new"}`}
-        date={date}
-        saved={saved}
-        editable={editable && !onFullLeave}
-        projects={projects}
-        managerName={manager ? manager.full_name || manager.email : null}
-        offReason={offReason}
-        suggestedStatus={suggested}
-        dateLabel={formatDay(date, { weekday: "long", day: "numeric", month: "long" })}
-      />
+      {/* On leave with nothing saved, the notice above is all there is to show. */}
+      {!(fullLeave && !saved) && (
+        <DayForm
+          key={`${date}-${day?.state ?? "new"}`}
+          date={date}
+          saved={saved}
+          editable={editable && !fullLeave}
+          projects={projects}
+          managerName={manager ? manager.full_name || manager.email : null}
+          offReason={offReason}
+          suggestedStatus={suggested}
+          halfLeave={halfLeave}
+          dateLabel={formatDay(date, { weekday: "long", day: "numeric", month: "long" })}
+        />
+      )}
     </AppShell>
   );
 }

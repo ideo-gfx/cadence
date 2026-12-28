@@ -105,6 +105,47 @@ export const fmtDistance = (m: number) => (m < 1000 ? `${m} m` : `${(m / 1000).t
 export const OFFICE_NAME = "IDEO Graphics Office";
 
 /** The kind of approved leave covering a day: "full", "half" or null. Reads leave_requests as the signed-in person. */
+/** A full-day leave covering the date, approved or still waiting. Check-in and the timesheet are off on those days. */
+export async function fullDayLeaveOn(
+  db: { from: (t: string) => any }, // eslint-disable-line @typescript-eslint/no-explicit-any
+  userId: string,
+  date: string,
+): Promise<"approved" | "pending" | null> {
+  const { data } = await db
+    .from("leave_requests")
+    .select("state")
+    .eq("user_id", userId)
+    .in("state", ["approved", "pending"])
+    .eq("half_day", false)
+    .lte("starts_on", date)
+    .gte("ends_on", date);
+  const rows = (data ?? []) as { state: "approved" | "pending" }[];
+  if (rows.some((r) => r.state === "approved")) return "approved";
+  return rows.length ? "pending" : null;
+}
+
+export const onLeaveText = (state: "approved" | "pending", what: "check in" | "fill the timesheet") =>
+  state === "approved"
+    ? `You are on leave, so you can't ${what}.`
+    : `You are on leave (waiting for approval), so you can't ${what}. Cancel the leave request if you're working.`;
+
+/** A half-day leave on the date, approved or still waiting: the timesheet is capped at half a day. */
+export async function halfDayLeaveOn(
+  db: { from: (t: string) => any }, // eslint-disable-line @typescript-eslint/no-explicit-any
+  userId: string,
+  date: string,
+): Promise<boolean> {
+  const { data } = await db
+    .from("leave_requests")
+    .select("id")
+    .eq("user_id", userId)
+    .in("state", ["approved", "pending"])
+    .eq("half_day", true)
+    .lte("starts_on", date)
+    .gte("ends_on", date);
+  return !!data?.length;
+}
+
 export async function approvedLeaveOn(
   db: { from: (t: string) => any }, // eslint-disable-line @typescript-eslint/no-explicit-any
   userId: string,

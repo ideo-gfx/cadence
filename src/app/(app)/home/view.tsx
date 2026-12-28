@@ -189,7 +189,7 @@ function Panels({ list, className = "" }: { list: Panel[]; className?: string })
 }
 
 
-export function HomeView({ h, offToday, onLeave = false, dateLabel, hoursText, lateAfter }: { h: HomeData; onLeave?: boolean; offToday: string | null; dateLabel: string; hoursText: string; lateAfter: string | null }) {
+export function HomeView({ h, offToday, leave = null, dateLabel, hoursText, lateAfter }: { h: HomeData; leave?: "approved" | "pending" | null; offToday: string | null; dateLabel: string; hoursText: string; lateAfter: string | null }) {
   const mine = h.mine;
   const banner = (
     <Card className="flex flex-wrap items-center gap-5 border-primary/30 bg-gradient-to-r from-primary-light to-surface p-5">
@@ -202,7 +202,7 @@ export function HomeView({ h, offToday, onLeave = false, dateLabel, hoursText, l
               : mine.on_break_since
                 ? `On a break since ${fmtTime(mine.on_break_since)} · ${hm(h.workedToday)} worked`
                 : `Checked in ${fmtTime(mine.check_in_at)} · ${hm(h.workedToday)} of ${WORKDAY_HOURS}h so far`
-            : "You haven't checked in yet"}
+            : leave ? "You are on leave today" : "You haven't checked in yet"}
         </p>
         <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
           {mine?.check_in_at ? (
@@ -219,7 +219,7 @@ export function HomeView({ h, offToday, onLeave = false, dateLabel, hoursText, l
                 <span>· Checked out {mine.out_location_status === "ok" ? `from ${mine.out_place ?? "an unnamed place"}` : "(location not shared)"}</span>
               )}
             </>
-          ) : onLeave ? (
+          ) : leave ? (
             <Badge tone="secondary">On leave today</Badge>
           ) : offToday ? (
             <Badge tone="secondary">{offToday}</Badge>
@@ -234,7 +234,7 @@ export function HomeView({ h, offToday, onLeave = false, dateLabel, hoursText, l
           </p>
         )}
       </div>
-      <CheckInButton checkedIn={!!mine?.check_in_at} checkedOut={!!mine?.check_out_at} offReason={offToday} onLeave={onLeave} dateLabel={dateLabel} punch={mine?.check_in_at ? { checkInAt: mine.check_in_at, breakMinutes: mine.break_minutes ?? 0, onBreakSince: mine.on_break_since ?? null } : undefined} />
+      <CheckInButton checkedIn={!!mine?.check_in_at} checkedOut={!!mine?.check_out_at} offReason={offToday} leave={leave} dateLabel={dateLabel} punch={mine?.check_in_at ? { checkInAt: mine.check_in_at, breakMinutes: mine.break_minutes ?? 0, onBreakSince: mine.on_break_since ?? null } : undefined} />
     </Card>
   );
 

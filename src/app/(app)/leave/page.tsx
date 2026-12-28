@@ -25,6 +25,7 @@ import {
   HrRecordLeaveForm,
   MyLeaveRow,
   PolicyForm,
+  PolicyMailButton,
   RemoveHolidayButton,
   RequestLeaveForm,
   ReviewLeaveRow,
@@ -419,6 +420,13 @@ export default async function LeavePage() {
                   { value: year - 1, label: leaveYearLabel(year - 1) },
                 ]}
               />
+            </div>
+            <div className="p-5">
+              <h3 className="text-sm font-semibold text-fg">Leave policy mail</h3>
+              <p className="mb-4 mt-1 text-sm text-fg-secondary">
+                Tells everyone the leave policy has changed. It sends once, so upload the policy under Documents first.
+              </p>
+              <PolicyMailButton />
             </div>
             {/* HR enters 2027's opening balances by hand: Cadence only has leave from December 2026. */}
             {year >= 2028 && (

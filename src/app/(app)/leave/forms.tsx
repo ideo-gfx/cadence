@@ -12,6 +12,7 @@ import {
   hrDecideLeave,
   hrRecordLeave,
   removeHoliday,
+  sendPolicyMail,
   requestLeave,
   reviewLeave,
   updatePolicy,
@@ -451,6 +452,28 @@ export function HrLeaveRow({ row, canDecide, canCancel }: { row: LeaveRow; canDe
             )}
           </div>
         )
+      )}
+      <Status state={result} />
+    </div>
+  );
+}
+
+/** Asks once more before mailing everyone. */
+export function PolicyMailButton() {
+  const [sure, setSure] = useState(false);
+  const [result, setResult] = useState<ActionState>(null);
+  const [pending, start] = useTransition();
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      {sure ? (
+        <>
+          <Button size="sm" disabled={pending} onClick={() => start(async () => { setResult(await sendPolicyMail()); setSure(false); })}>
+            {pending ? "Sending…" : "Yes, send to everyone"}
+          </Button>
+          <Button size="sm" variant="ghost" disabled={pending} onClick={() => setSure(false)}>Cancel</Button>
+        </>
+      ) : (
+        <Button size="sm" variant="secondary" onClick={() => setSure(true)}>Send leave policy mail</Button>
       )}
       <Status state={result} />
     </div>

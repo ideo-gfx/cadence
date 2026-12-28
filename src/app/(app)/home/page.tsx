@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { loadHome, levelLabel, type HomeData } from "@/lib/home";
-import { approvedLeaveOn } from "@/lib/punches";
+import { fullDayLeaveOn } from "@/lib/punches";
 import { BgvProgress } from "@/components/BgvProgress";
 import { loadJoining } from "@/lib/joining";
 import type { Bgv } from "@/lib/vault";
@@ -35,7 +35,7 @@ export default async function HomePage() {
   ]);
   const bgv = bgvRow as Bgv | null;
   const showBgv = joining && !(joining.form.status === "submitted" && bgv?.status === "success" && Date.parse(today) - Date.parse(bgv.updated_at) > 30 * 86400000);
-  const onLeave = (await approvedLeaveOn(supabase, me.id, today)) === "full";
+  const leave = await fullDayLeaveOn(supabase, me.id, today);
   const dateLabel = formatDay(today, { weekday: "long", day: "numeric", month: "long" });
   const hoursText = s ? `${clock(s.shift_start)} to ${clock(s.shift_end)}` : "10 AM to 7 PM";
   const lateAfter = s
@@ -50,7 +50,7 @@ export default async function HomePage() {
       description={`${dateLabel} · Office hours ${hoursText} · ${levelLabel[h.level]}`}
     >
       {showBgv && <div className="mb-4"><BgvProgress data={joining} bgv={bgv} /></div>}
-      <HomeView h={h} onLeave={onLeave} offToday={offToday} dateLabel={dateLabel} hoursText={hoursText} lateAfter={lateAfter} />
+      <HomeView h={h} leave={leave} offToday={offToday} dateLabel={dateLabel} hoursText={hoursText} lateAfter={lateAfter} />
     </AppShell>
   );
 }

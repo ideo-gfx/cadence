@@ -71,6 +71,7 @@ export function DayForm({
   offReason,
   suggestedStatus,
   dateLabel,
+  halfLeave = false,
 }: {
   date: string;
   saved: SavedDay | null;
@@ -81,6 +82,8 @@ export function DayForm({
   offReason: string | null;
   suggestedStatus?: DayStatus | null;
   dateLabel: string;
+  /** Half-day leave on this date (approved or waiting). */
+  halfLeave?: boolean;
 }) {
   const [status, setStatus] = useState<DayStatus>(saved?.status ?? suggestedStatus ?? (offReason ? "holiday" : "working"));
   const [offAsk, setOffAsk] = useState<{ submit: boolean } | null>(null);
@@ -95,7 +98,8 @@ export function DayForm({
   const total = totalOf(tasks);
   const expected = expectedHours(status);
   const lowHours = !dayOff && total < expected;
-  const overHalf = status === "half_day_leave" && total > expected;
+  const halfCap = halfLeave || status === "half_day_leave" ? expectedHours("half_day_leave") : null;
+  const overHalf = !dayOff && halfCap !== null && total > halfCap;
   const projectName = (id: string) => projects.find((p) => p.id === id)?.name;
 
   if (!editable) return <ReadOnlyDay saved={saved} projectName={projectName} managerName={managerName} />;
@@ -188,7 +192,7 @@ export function DayForm({
           </div>
           {overHalf && (
             <p role="alert" className="mt-2 text-xs font-medium text-danger">
-              You&apos;re on half-day leave, so you can log at most {formatHours(expected)}. You&apos;ve logged {formatHours(total)}, which is {formatHours(total - expected)} more. Remove the extra hours to submit.
+              You&apos;re on half-day leave, so you can log at most {formatHours(halfCap!)}. You&apos;ve logged {formatHours(total)}, which is {formatHours(total - halfCap!)} more. Remove the extra hours to submit.
             </p>
           )}
           <div className="mt-3 space-y-3">

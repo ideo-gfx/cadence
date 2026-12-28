@@ -74,9 +74,11 @@ export default async function LeavePage() {
   if (!profile) redirect("/");
 
   const today = teamToday();
-  // Leave years run April to March (migration 0011), named by the year they start in.
+  // Leave years run January to December (migration 0047).
   const year = leaveYearOf(today);
   const yearStart = leaveYearStarts(year);
+  // In the last month of a leave year, next year's balances show too, so people can plan ahead.
+  const nextYear = leaveYearOf(addDays(today, 31)) > year ? year + 1 : null;
   const calendarYear = Number(today.slice(0, 4));
   const logsDays = profile.role !== "executive";
   const reviewer = canReviewDays(profile);
@@ -93,6 +95,8 @@ export default async function LeavePage() {
     { data: policyData },
     { data: everyoneData },
     { data: adjustmentData },
+    { data: nextBalanceData },
+    { data: nextEveryoneData },
   ] = await Promise.all([
       logsDays ? supabase.rpc("leave_balance", { p_year: year }) : Promise.resolve({ data: [] }),
       // Row-level security returns my requests plus those I may see.
@@ -115,6 +119,8 @@ export default async function LeavePage() {
             .order("created_at", { ascending: false })
             .limit(30)
         : Promise.resolve({ data: [] }),
+      logsDays && nextYear ? supabase.rpc("leave_balance", { p_year: nextYear }) : Promise.resolve({ data: [] }),
+      managesLeave && nextYear ? supabase.rpc("leave_balances", { p_year: nextYear }) : Promise.resolve({ data: [] }),
     ]);
 
   // The leave tables come from migration 0008. Until it's run, say so plainly.
@@ -197,12 +203,20 @@ export default async function LeavePage() {
     .map((p) => ({ id: p.id, name: p.full_name || p.email }));
 
   // Everyone's leave, for HR and admins: balances per person and this year's requests.
-  const everyone = new Map<string, Map<LeaveType, PersonBalance>>();
-  for (const b of (everyoneData ?? []) as PersonBalance[]) {
-    if (!everyone.has(b.user_id)) everyone.set(b.user_id, new Map());
-    everyone.get(b.user_id)!.set(b.leave_type, b);
-  }
-  const everyoneRows = [...everyone.keys()].sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+  const byPerson = (rows: PersonBalance[]) => {
+    const map = new Map<string, Map<LeaveType, PersonBalance>>();
+    for (const r of rows) {
+      if (!map.has(r.user_id)) map.set(r.user_id, new Map());
+      map.get(r.user_id)!.set(r.leave_type, r);
+    }
+    return map;
+  };
+  const years = [
+    { year, mine: balances, everyone: byPerson((everyoneData ?? []) as PersonBalance[]) },
+    ...(nextYear
+      ? [{ year: nextYear, mine: (nextBalanceData ?? []) as Balance[], everyone: byPerson((nextEveryoneData ?? []) as PersonBalance[]) }]
+      : []),
+  ];
   const stateOrder: Record<LeaveState, number> = { pending: 0, approved: 1, declined: 2, cancelled: 3 };
   const allRequests = managesLeave
     ? requests
@@ -217,30 +231,32 @@ export default async function LeavePage() {
     >
       {logsDays && (
         <>
-          <section>
-            <Eyebrow>Your balance, {leaveYearLabel(year)}</Eyebrow>
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {balances.map((b) => {
-                const allowance = b.allowance === null ? null : Number(b.allowance);
-                const left = allowance === null ? null : allowance - Number(b.used) - Number(b.pending);
-                return (
-                  <Card key={b.leave_type} className="p-4">
-                    <p className="text-xs text-muted">{leaveTypeLabel[b.leave_type]}</p>
-                    <p className={cx("mt-1 text-xl font-semibold", left !== null && left <= 0 ? "text-warning" : "text-fg")}>
-                      {left === null ? "No limit" : formatDays(left)}
-                    </p>
-                    <p className="mt-1 text-xs text-fg-secondary">
-                      {formatDays(Number(b.used))} taken
-                      {Number(b.pending) > 0 && `, ${formatDays(Number(b.pending))} waiting`}
-                      {allowance !== null && ` of ${allowance}`}
-                      {Number(b.adjusted ?? 0) !== 0 &&
-                        ` (incl. ${Number(b.adjusted) > 0 ? "+" : ""}${Number(b.adjusted)} from HR)`}
-                    </p>
-                  </Card>
-                );
-              })}
-            </div>
-          </section>
+          {years.map((y, i) => (
+            <section key={y.year} className={i ? "mt-8" : undefined}>
+              <Eyebrow>Your balance, {leaveYearLabel(y.year)}</Eyebrow>
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {y.mine.map((b) => {
+                  const allowance = b.allowance === null ? null : Number(b.allowance);
+                  const left = allowance === null ? null : allowance - Number(b.used) - Number(b.pending);
+                  return (
+                    <Card key={b.leave_type} className="p-4">
+                      <p className="text-xs text-muted">{leaveTypeLabel[b.leave_type]}</p>
+                      <p className={cx("mt-1 text-xl font-semibold", left !== null && left <= 0 ? "text-warning" : "text-fg")}>
+                        {left === null ? "No limit" : formatDays(left)}
+                      </p>
+                      <p className="mt-1 text-xs text-fg-secondary">
+                        {formatDays(Number(b.used))} taken
+                        {Number(b.pending) > 0 && `, ${formatDays(Number(b.pending))} waiting`}
+                        {allowance !== null && ` of ${allowance}`}
+                        {Number(b.adjusted ?? 0) !== 0 &&
+                          ` (incl. ${Number(b.adjusted) > 0 ? "+" : ""}${Number(b.adjusted)} from HR)`}
+                      </p>
+                    </Card>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
 
           <section className="mt-12">
             <Eyebrow>Request leave</Eyebrow>
@@ -321,9 +337,10 @@ export default async function LeavePage() {
         </section>
       )}
 
-      {managesLeave && everyoneRows.length > 0 && (
-        <section className="mt-12">
-          <Eyebrow>Everyone&apos;s balance, {leaveYearLabel(year)}</Eyebrow>
+      {managesLeave &&
+        years.filter((y) => y.everyone.size > 0).map((y) => (
+        <section key={y.year} className="mt-12">
+          <Eyebrow>Everyone&apos;s balance, {leaveYearLabel(y.year)}</Eyebrow>
           <Card className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[36rem] text-left text-sm">
               <thead>
@@ -337,11 +354,11 @@ export default async function LeavePage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line-subtle">
-                {everyoneRows.map((id) => (
+                {[...y.everyone.keys()].sort((a, b) => nameOf(a).localeCompare(nameOf(b))).map((id) => (
                   <tr key={id}>
                     <td className="p-3 text-fg">{nameOf(id)}</td>
                     {LEAVE_TYPES.map((t) => {
-                      const b = everyone.get(id)?.get(t);
+                      const b = y.everyone.get(id)?.get(t);
                       if (!b) return <td key={t} className="p-3 text-muted">–</td>;
                       const used = Number(b.used);
                       const pending = Number(b.pending);
@@ -368,7 +385,7 @@ export default async function LeavePage() {
             </table>
           </Card>
         </section>
-      )}
+        ))}
 
       {hrReady && (
         <section className="mt-12">
@@ -391,18 +408,22 @@ export default async function LeavePage() {
                 people={personOptions}
                 years={[
                   { value: year, label: leaveYearLabel(year) },
+                  ...(nextYear ? [{ value: nextYear, label: leaveYearLabel(nextYear) }] : []),
                   { value: year - 1, label: leaveYearLabel(year - 1) },
                 ]}
               />
             </div>
-            <div className="p-5">
-              <h3 className="text-sm font-semibold text-fg">Carry forward</h3>
-              <p className="mb-4 mt-1 text-sm text-fg-secondary">
-                Moves unused leave from {leaveYearLabel(year - 1)} into {leaveYearLabel(year)}, up to each type&apos;s cap
-                below. Run it once the old year has closed in April; running it again updates the amounts.
-              </p>
-              <CarryForwardButton toYear={year} label={`Carry forward into ${leaveYearLabel(year)}`} />
-            </div>
+            {/* 2027's opening balances come from the old leave tracker: Cadence has no full 2026 to work them out from. */}
+            {year >= 2028 && (
+              <div className="p-5">
+                <h3 className="text-sm font-semibold text-fg">Carry forward</h3>
+                <p className="mb-4 mt-1 text-sm text-fg-secondary">
+                  Moves unused leave from {leaveYearLabel(year - 1)} into {leaveYearLabel(year)}, up to each type&apos;s cap
+                  below. Run it once the old year has closed in January; running it again updates the amounts.
+                </p>
+                <CarryForwardButton toYear={year} label={`Carry forward into ${leaveYearLabel(year)}`} />
+              </div>
+            )}
             {adjustments.length > 0 && (
               <div className="p-5">
                 <h3 className="text-sm font-semibold text-fg">Recent balance changes</h3>
@@ -488,7 +509,7 @@ export default async function LeavePage() {
           <Card className="mt-3 p-5">
             <p className="mb-4 text-sm text-fg-secondary">
               {hrReady
-                ? "The same for everyone, for each leave year (April to March). People who join during a year get a share by the months left. Leave a box empty for no limit; leave a cap empty if that type doesn't carry forward."
+                ? "The same for everyone, for each leave year (January to December). People who join during a year get a share by the months left. Leave a box empty for no limit; leave a cap empty if that type doesn't carry forward."
                 : "The same for everyone, from January to December. Leave a box empty for no limit."}
             </p>
             <PolicyForm policy={policy} caps={caps} />

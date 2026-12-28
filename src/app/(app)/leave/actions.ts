@@ -2,7 +2,10 @@
 
 import { approversOf, fmtDate, hrUsers, leaveOf, nameOf, notify } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
-import { createClient, getProfile } from "@/lib/supabase/server";
+import { canManageLeave, createClient, getProfile } from "@/lib/supabase/server";
+import { emailConfigured, isTestAccount, sendEach } from "@/lib/email";
+import { policyEmail } from "@/lib/policy-email";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { LEAVE_TYPES, SETUP_MESSAGE, isMissingSetup, type LeaveType } from "@/lib/leave";
 import { isIsoDate, teamToday } from "@/lib/workday";
 
@@ -245,6 +248,32 @@ export async function hrCarryForward(toYear: number): Promise<ActionState> {
     const { data, error } = await supabase.rpc("hr_carry_forward", { p_to_year: toYear });
     if (error) return hrFail(error);
     return done(`Carried forward for ${Number(data ?? 0)} balance(s). Running it again updates the amounts.`);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** HR or admin: the leave policy mail to every active person. Goes out once, from the live app only. */
+export async function sendPolicyMail(): Promise<ActionState> {
+  try {
+    const me = await getProfile();
+    if (!me || !canManageLeave(me)) return { ok: false, message: "Only HR or an admin can send this." };
+    if (!emailConfigured()) return { ok: false, message: "Mail only goes out from the live app." };
+    const db = createAdminClient();
+    const kind = "leave_policy_2027";
+    const { data: before } = await db.from("report_runs").select("run_date").eq("kind", kind).limit(1);
+    if (before?.length) return { ok: false, message: "This mail has already been sent." };
+    // The insert claims the send, so a second click on the same day can't send it twice.
+    const { error: claimed } = await db.from("report_runs").insert({ run_date: teamToday(), kind });
+    if (claimed) return { ok: false, message: claimed.code === "23505" ? "This mail has already been sent." : claimed.message };
+    const { data: people } = await db.from("profiles").select("email, full_name").eq("active", true);
+    const to = (people ?? []).filter((p) => p.email && !isTestAccount(p.email as string));
+    const res = await sendEach(to.map((p) => ({ to: p.email as string, ...policyEmail(p.full_name as string | null) })));
+    // Nothing went out: release the claim so it can be tried again.
+    if (!res.sent.length) await db.from("report_runs").delete().eq("kind", kind);
+    else await db.from("report_runs").update({ emailed: true, recipients: res.sent.length }).eq("kind", kind);
+    if (res.error) return { ok: false, message: `Sent to ${res.sent.length} of ${to.length}: ${res.error}` };
+    return done(`Sent to ${res.sent.length} people.`);
   } catch (e) {
     return fail(e);
   }

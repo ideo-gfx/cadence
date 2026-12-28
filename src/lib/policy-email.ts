@@ -14,9 +14,9 @@ export function policyEmail(fullName: string | null) {
   const first = (fullName ?? "").trim().split(/\s+/)[0] || "there";
   const intro = "Our updated leave policy is now in Cadence. It applies to full-time employees, and the leave year runs from 1 January to 31 December.";
   const read = "Please read the full policy under Documents > Company policies, including maternity leave and the restrictions on when leave can be taken.";
-  const balances = "Your 2027 balances are on the Leave page. Any leave carried over from 2026 will show there from 31 December. The 2027 holiday calendar will follow.";
+  const balances = "Leave balances are still being audited, as Cadence was introduced at the year-end. They will be visible on the Leave page by 31 December, including any leave carried over from 2026. The 2027 holiday calendar will follow.";
   const html = mailLayout({
-    preheader: "Leave year January to December, and your 2027 balances.",
+    preheader: "Leave year January to December. Balances by 31 December.",
     eyebrow: "HR IDEO",
     title: "Updated leave policy",
     body: `<p style="margin:0">Hi ${esc(first)},</p><p style="margin:12px 0 0">${esc(intro)}</p>${mailRows(rows)}

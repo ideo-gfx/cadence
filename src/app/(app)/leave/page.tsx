@@ -258,9 +258,10 @@ export default async function LeavePage() {
                   );
                 })}
               </div>
-              {y.year > year && (
+              {y.year > year && today < carryOverOn && (
                 <p className="mt-3 text-sm text-fg-secondary">
-                  Any leave carried over from {year} shows here from 31 December.
+                  Leave balances are still being audited, as Cadence was introduced at the year-end. Final balances,
+                  including any leave carried over from {year}, show here by 31 December.
                 </p>
               )}
             </section>

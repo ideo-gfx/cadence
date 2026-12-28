@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -20,7 +21,7 @@ export default async function PipDetail({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const db = createAdminClient();
   const { data: pipRow, error } = await db.from("pips").select("*").eq("id", id).maybeSingle();
-  if (error && pipNotReady(error)) redirect("/pip");
+  if (error && pipNotReady(error)) return <Forward to="/pip" />;
   const pip = pipRow as Pip | null;
   if (!pip) notFound();
   // Who may read it: the employee, their manager, HR and leadership (the same people the acceptance email goes to).

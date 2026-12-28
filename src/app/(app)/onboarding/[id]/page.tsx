@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -23,8 +24,8 @@ export default async function ChecklistPage({ params, searchParams }: { params: 
   const { data: p } = await db.from("profiles").select("id, full_name, email, designation, manager_id, joined_on, last_working_day").eq("id", list.user_id).single();
   if (!p) notFound();
   const allowed = canViewAllChecklists(me) || managesPerson(me, p) || p.id === me.id;
-  if (!allowed) redirect("/onboarding");
-  if (p.id === me.id && !canViewAllChecklists(me)) redirect("/my-checklist");
+  if (!allowed) return <Forward to="/onboarding" />;
+  if (p.id === me.id && !canViewAllChecklists(me)) return <Forward to="/my-checklist" />;
   await syncAutoTasks(db, id);
   const { data: t } = await db.from("checklist_tasks").select("*").eq("checklist_id", id).order("position");
   const tasks = (t ?? []) as ChecklistTask[];

@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { createClient, getProfile, homeFor, type Profile } from "@/lib/supabase/server";
@@ -11,7 +12,7 @@ import { AddMember, PeopleList, type ManagerOption, type PersonView } from "./pe
 export default async function PeoplePage() {
   const profile = await getProfile();
   if (!profile) redirect("/");
-  if (!profile.is_admin && !profile.is_hr) redirect(homeFor[profile.role]);
+  if (!profile.is_admin && !profile.is_hr) return <Forward to={homeFor[profile.role]} />;
   const isAdmin = profile.is_admin;
   const today = teamToday();
 

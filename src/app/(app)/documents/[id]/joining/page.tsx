@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -22,8 +23,8 @@ export default async function ReviewJoiningPage({ params }: { params: Promise<{ 
   const profile = await getProfile();
   if (!profile) redirect("/");
   const { id } = await params;
-  if (id === profile.id) redirect("/joining");
-  if (!(profile.is_admin || profile.is_hr || profile.role === "executive")) redirect("/documents");
+  if (id === profile.id) return <Forward to="/joining" />;
+  if (!(profile.is_admin || profile.is_hr || profile.role === "executive")) return <Forward to="/documents" />;
   const supabase = await createClient();
   const [{ data: p }, { data }, { data: bgv }] = await Promise.all([
     supabase.from("profiles").select("full_name, email, employee_code, designation").eq("id", id).maybeSingle(),

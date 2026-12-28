@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState, Eyebrow } from "@/components/ui";
@@ -23,7 +24,7 @@ type QueueRow = {
 export default async function ProjectReviewPage() {
   const profile = await getProfile();
   if (!profile) redirect("/");
-  if (!profile.leads_projects) redirect(homeFor[profile.role]);
+  if (!profile.leads_projects) return <Forward to={homeFor[profile.role]} />;
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("project_review_queue", {

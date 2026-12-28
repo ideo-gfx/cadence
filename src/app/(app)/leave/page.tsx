@@ -79,6 +79,8 @@ export default async function LeavePage() {
   const yearStart = leaveYearStarts(year);
   // In the last month of a leave year, next year's balances show too, so people can plan ahead.
   const nextYear = leaveYearOf(addDays(today, 31)) > year ? year + 1 : null;
+  // What HR carries over into next year shows to people from 31 December.
+  const carryOverOn = `${year}-12-31`;
   const calendarYear = Number(today.slice(0, 4));
   const logsDays = profile.role !== "executive";
   const reviewer = canReviewDays(profile);
@@ -236,7 +238,8 @@ export default async function LeavePage() {
               <Eyebrow>Your balance, {leaveYearLabel(y.year)}</Eyebrow>
               <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {y.mine.map((b) => {
-                  const allowance = b.allowance === null ? null : Number(b.allowance);
+                  const adjusted = y.year > year && today < carryOverOn ? 0 : Number(b.adjusted ?? 0);
+                  const allowance = b.allowance === null ? null : Number(b.allowance) - Number(b.adjusted ?? 0) + adjusted;
                   const left = allowance === null ? null : allowance - Number(b.used) - Number(b.pending);
                   return (
                     <Card key={b.leave_type} className="p-4">
@@ -248,13 +251,17 @@ export default async function LeavePage() {
                         {formatDays(Number(b.used))} taken
                         {Number(b.pending) > 0 && `, ${formatDays(Number(b.pending))} waiting`}
                         {allowance !== null && ` of ${allowance}`}
-                        {Number(b.adjusted ?? 0) !== 0 &&
-                          ` (incl. ${Number(b.adjusted) > 0 ? "+" : ""}${Number(b.adjusted)} from HR)`}
+                        {adjusted !== 0 && ` (incl. ${adjusted > 0 ? "+" : ""}${adjusted} from HR)`}
                       </p>
                     </Card>
                   );
                 })}
               </div>
+              {y.year > year && (
+                <p className="mt-3 text-sm text-fg-secondary">
+                  Any leave carried over from {year} shows here from 31 December.
+                </p>
+              )}
             </section>
           ))}
 

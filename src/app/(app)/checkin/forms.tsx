@@ -4,7 +4,7 @@ import { useActionState, useEffect, useRef, useState, useTransition } from "reac
 import { Badge, Button, Field, Icon, Input, Notice, Select, DateField, TimeField, buttonClass, cx } from "@/components/ui";
 import { Popover } from "@/components/ui/Popover";
 import { LEAVE_TYPES, leaveTypeLabel, type LeaveType } from "@/lib/leave";
-import { breakLabel, hm, workedHours, type Punch } from "@/lib/punches";
+import { breakLabel, hm, onLeaveText, workedHours, type Punch } from "@/lib/punches";
 import { WORKDAY_HOURS } from "@/lib/workday";
 import {
   cancelRegularisation,
@@ -58,7 +58,7 @@ function readPlace(): Promise<PlaceInput> {
   );
 }
 
-export function CheckInButton({ checkedIn, checkedOut, offReason, dateLabel, onLeave = false, punch }: { checkedIn: boolean; checkedOut: boolean; offReason: string | null; dateLabel: string; onLeave?: boolean; punch?: PunchState }) {
+export function CheckInButton({ checkedIn, checkedOut, offReason, dateLabel, leave = null, punch }: { checkedIn: boolean; checkedOut: boolean; offReason: string | null; dateLabel: string; leave?: "approved" | "pending" | null; punch?: PunchState }) {
   const [ask, setAsk] = useState(false);
   const [step, setStep] = useState<Step>(null);
   const [menu, setMenu] = useState(false);
@@ -129,11 +129,12 @@ export function CheckInButton({ checkedIn, checkedOut, offReason, dateLabel, onL
   };
 
   if (checkedOut) return <p className="text-sm text-muted">Done for today.</p>;
-  if (onLeave)
+  // Approved leave switches both off. Leave still waiting only stops a new check-in, so nobody is left unable to check out.
+  if (leave === "approved" || (leave === "pending" && !checkedIn))
     return (
       <div className="flex flex-col items-end gap-2">
         <Button disabled>{checkedIn ? "Check out" : "Check in"}</Button>
-        <p className="max-w-xs text-right text-sm text-muted">You&apos;re on approved leave today, so check-in and check-out are switched off.</p>
+        <p className="max-w-xs text-right text-sm text-muted">{onLeaveText(leave, "check in")}</p>
       </div>
     );
   const short = Math.max(0, WORKDAY_HOURS - worked);

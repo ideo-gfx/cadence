@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requestLeave } from "@/app/(app)/leave/actions";
 import { LEAVE_TYPES, leaveYearOf, type LeaveType } from "@/lib/leave";
 import { createClient, getProfile } from "@/lib/supabase/server";
+import { fullDayLeaveOn, onLeaveText } from "@/lib/punches";
 import { teamToday } from "@/lib/workday";
 
 export type Result = { ok: boolean; message: string };
@@ -35,6 +36,9 @@ async function placeName(lat: number, lng: number): Promise<string | null> {
 export async function checkIn(input: { lat?: number; lng?: number; accuracy?: number; location: "ok" | "denied" | "unavailable" }): Promise<Result> {
   if (!(await getProfile())) return { ok: false, message: "Your session ended. Sign in again." };
   const supabase = await createClient();
+  const me = await getProfile();
+  const leave = me ? await fullDayLeaveOn(supabase, me.id, teamToday()) : null;
+  if (leave) return { ok: false, message: onLeaveText(leave, "check in") };
   const place =
     input.location === "ok" && input.lat != null && input.lng != null ? await placeName(input.lat, input.lng) : null;
   const args = {

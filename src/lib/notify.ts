@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { chatEnabled, sendChatMessage } from "@/lib/gchat";
 import { siteUrl } from "@/lib/email";
+import { sendPush } from "@/lib/push";
 
 export type NotifyCategory = "timesheet" | "leave" | "profile" | "payroll" | "attendance" | "documents" | "expenses" | "reminder" | "system";
 
@@ -51,7 +52,7 @@ export async function notify(userIds: (string | null | undefined)[], alert: Aler
     await db.from("notifications").insert(
       targets.map((user_id) => ({ user_id, category: alert.category, title: alert.title, body: alert.body ?? "", href: alert.href ?? null })),
     );
-    await sendToChat(db, targets, alert);
+    await Promise.all([sendPush(db, targets, alert), sendToChat(db, targets, alert)]);
   } catch (e) {
     console.error("[notify] failed:", e);
   }

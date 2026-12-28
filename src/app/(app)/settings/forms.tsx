@@ -1,7 +1,9 @@
 "use client";
 
 import { useActionState, useEffect, useState, useTransition } from "react";
-import { DESKTOP_KEY, desktopSupported, showDesktopAlert } from "@/components/notifications/desktop";
+import { DESKTOP_KEY, desktopSupported } from "@/components/notifications/desktop";
+import { pushSupported, stopPush, syncPush } from "@/components/notifications/push";
+import { sendTestPush } from "@/components/notifications/push-actions";
 import { Button, Field, Input, Notice, cx } from "@/components/ui";
 import { THEME_COOKIE, type Theme } from "@/lib/theme";
 import { cancelProfileChange, changePassword, requestProfileChange, setNotificationPref, type ActionState } from "./actions";
@@ -124,15 +126,19 @@ export function NotificationToggle({ category, label, hint, enabled }: { categor
   );
 }
 
-type Desktop = "unsupported" | "default" | "denied" | "on" | "off";
+type Desktop = "unsupported" | "ios" | "default" | "denied" | "on" | "off";
 
-/** Asks Chrome for permission to show Cadence alerts, and lets the person pause them on this browser. */
+/** Asks for permission to send push notifications to this device, and lets the person pause them. */
 export function DesktopAlerts() {
   const [state, setState] = useState<Desktop | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
   useEffect(() => {
+    // iPhone and iPad only allow push from the app added to the home screen.
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const read = (): Desktop =>
-      !desktopSupported()
-        ? "unsupported"
+      !desktopSupported() || !pushSupported()
+        ? ios ? "ios" : "unsupported"
         : Notification.permission === "granted"
           ? localStorage.getItem(DESKTOP_KEY) === "off"
             ? "off"
@@ -145,42 +151,52 @@ export function DesktopAlerts() {
   async function enable() {
     localStorage.removeItem(DESKTOP_KEY);
     const result = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
-    if (result === "granted") {
-      setState("on");
-      showDesktopAlert("Cadence alerts are on", "You'll see new alerts here while Cadence is open in Chrome.", null);
-    } else setState(result === "denied" ? "denied" : "default");
+    if (result !== "granted") return setState(result === "denied" ? "denied" : "default");
+    setState("on");
+    setMsg((await syncPush()) ? "" : "Couldn't set up push on this device. Alerts still pop up while Cadence is open.");
+  }
+
+  async function pause() {
+    localStorage.setItem(DESKTOP_KEY, "off");
+    setState("off");
+    setMsg("");
+    await stopPush();
+  }
+
+  async function test() {
+    setBusy(true);
+    setMsg("");
+    const sent = (await syncPush()) && (await sendTestPush());
+    setMsg(sent ? "Test sent. It should appear in a few seconds." : "Couldn't send a test to this device.");
+    setBusy(false);
   }
 
   return (
     <div className="mt-4 rounded-lg border border-line-subtle bg-subtle p-3">
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-fg">Browser alerts</p>
+          <p className="text-sm font-medium text-fg">Push notifications</p>
           <p className="text-xs text-muted">
-            {state === "on" && "Alerts pop up on this computer while Cadence is open in your browser."}
-            {state === "off" && "Paused on this browser."}
-            {state === "default" && "Get a pop-up in Chrome when a new alert arrives."}
-            {state === "denied" && "Blocked for this site in Chrome."}
-            {state === "unsupported" && "This browser doesn't support site alerts."}
+            {state === "on" && "Alerts arrive on this device, even when Cadence is closed."}
+            {state === "off" && "Paused on this device."}
+            {state === "default" && "Get alerts on this device, even when Cadence is closed."}
+            {state === "denied" && "Blocked for Cadence on this device."}
+            {state === "ios" && "On iPhone or iPad, install the app first (see Install App above), then turn this on from the app. Needs iOS 16.4 or later."}
+            {state === "unsupported" && "This browser doesn't support push notifications."}
           </p>
         </div>
         {(state === "default" || state === "off") && <Button size="sm" onClick={enable}>Turn on</Button>}
         {state === "on" && (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              localStorage.setItem(DESKTOP_KEY, "off");
-              setState("off");
-            }}
-          >
-            Pause
-          </Button>
+          <div className="flex shrink-0 gap-2">
+            <Button size="sm" variant="ghost" disabled={busy} onClick={test}>Send test</Button>
+            <Button size="sm" variant="ghost" onClick={pause}>Pause</Button>
+          </div>
         )}
       </div>
+      {msg && <p role="status" className="mt-2 text-xs text-fg-secondary">{msg}</p>}
       {state === "denied" && (
         <p className="mt-2 text-xs text-fg-secondary">
-          To allow them, click the lock icon next to the address bar, open Site settings, set Notifications to Allow, then reload this page.
+          To allow them, open your browser&apos;s site settings (or your phone&apos;s app settings for Cadence), set Notifications to Allow, then reload this page.
         </p>
       )}
     </div>

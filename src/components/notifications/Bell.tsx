@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui";
 import { desktopEnabled, showDesktopAlert } from "./desktop";
+import { syncPush } from "./push";
 import { listNotifications, markAllRead, markRead, type NotificationItem } from "./actions";
 
 function ago(iso: string) {
@@ -24,9 +25,12 @@ export function Bell() {
   // Alerts already seen on this page; null until the first load, so old ones don't pop up.
   const seen = useRef<Set<string> | null>(null);
 
+  // With push on, the service worker shows the pop-ups, so this page must not show them again.
+  const pushed = useRef<Promise<boolean> | null>(null);
+
   const load = useCallback(async () => {
     const r = await listNotifications();
-    if (seen.current && desktopEnabled()) {
+    if (seen.current && desktopEnabled() && !(await pushed.current)) {
       for (const n of r.items) if (!n.read_at && !seen.current.has(n.id)) showDesktopAlert(n.title, n.body, n.href);
     }
     seen.current = new Set(r.items.map((n) => n.id));
@@ -35,6 +39,7 @@ export function Bell() {
   }, []);
 
   useEffect(() => {
+    pushed.current = syncPush();
     load();
     const t = setInterval(load, 30000);
     return () => clearInterval(t);

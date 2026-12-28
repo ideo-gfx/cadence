@@ -12,6 +12,8 @@ export type ReportPerson = {
   hours: number;
   tasks: { description: string; project: string; hours: number; status: TaskStatus; blocker: string }[];
   note: string;
+  joined_on: string | null;
+  last_working_day: string | null;
 };
 
 export type ReportTeam = {
@@ -37,7 +39,7 @@ export type DailyReport = {
   totals: { people: number; approved: number; onLeave: number; waiting: number; notSubmitted: number; hours: number };
 };
 
-type ProfileRow = { id: string; full_name: string; email: string; manager_id: string | null; role: string; active: boolean };
+type ProfileRow = { id: string; full_name: string; email: string; manager_id: string | null; role: string; active: boolean; joined_on?: string | null; last_working_day?: string | null };
 type DayRow = {
   id: string;
   user_id: string;
@@ -60,6 +62,10 @@ type DayRow = {
 const DAY_SELECT =
   "id, user_id, work_date, status, state, note, reported_on, tasks(position, description, project_other, hours, status, blocker, projects(name))";
 
+/** Within the person's joining and last working dates (unknown dates don't exclude). */
+export const employedOn = (p: { joined_on?: string | null; last_working_day?: string | null }, date: string) =>
+  (!p.joined_on || p.joined_on <= date) && (!p.last_working_day || p.last_working_day >= date);
+
 const nameOf = (p: Pick<ProfileRow, "full_name" | "email">) => p.full_name || p.email;
 
 function toPerson(p: ProfileRow, d: DayRow | undefined): ReportPerson {
@@ -75,6 +81,8 @@ function toPerson(p: ProfileRow, d: DayRow | undefined): ReportPerson {
   return {
     id: p.id,
     name: nameOf(p),
+    joined_on: p.joined_on ?? null,
+    last_working_day: p.last_working_day ?? null,
     state: d?.state ?? null,
     status: d?.status ?? null,
     hours: tasks.reduce((s, t) => s + t.hours, 0),
@@ -91,7 +99,7 @@ function toPerson(p: ProfileRow, d: DayRow | undefined): ReportPerson {
 export async function buildReport(supabase: SupabaseClient, date: string, opts: { today: string }): Promise<DailyReport> {
   const [{ data: run }, { data: profileData }] = await Promise.all([
     supabase.from("report_runs").select("run_date").eq("run_date", date).eq("kind", "report").maybeSingle(),
-    supabase.from("profiles").select("id, full_name, email, manager_id, role, active"),
+    supabase.from("profiles").select("id, full_name, email, manager_id, role, active, joined_on, last_working_day"),
   ]);
   const closed = !!run;
   const profiles = (profileData ?? []) as ProfileRow[];
@@ -121,7 +129,7 @@ export async function buildReport(supabase: SupabaseClient, date: string, opts: 
 
   const dayByUser = new Map(days.map((d) => [d.user_id, d]));
   // Who's expected: active people who log days, plus anyone with a day on this date.
-  const people = profiles.filter((p) => (p.active && p.role !== "executive") || dayByUser.has(p.id));
+  const people = profiles.filter((p) => (p.active && p.role !== "executive" && employedOn(p, date)) || dayByUser.has(p.id));
 
   const groups = new Map<string, ProfileRow[]>();
   for (const p of people) {

@@ -366,7 +366,9 @@ export default async function HrSummaryPage({ searchParams }: { searchParams: Pr
 
       <section className="mt-12 rounded-xl border border-dashed border-line-subtle p-4">
         <Eyebrow>Payroll</Eyebrow>
-        <p className="mt-2 text-sm text-muted">Coming later. We&apos;ll set this up together when you&apos;re ready.</p>
+        <p className="mt-2 text-sm text-muted">
+          Salaries and payslips are on the <Link href="/payroll" className="font-medium text-brand-fg underline">Payroll</Link> page.
+        </p>
       </section>
     </AppShell>
   );

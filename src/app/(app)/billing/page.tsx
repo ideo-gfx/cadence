@@ -141,7 +141,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
                     <tr key={p.project_id} className={cx("border-b border-line-subtle align-top", !p.active && "opacity-60")}>
                       <td className="p-3 font-medium">
                         {p.project}
-                        {canEdit && (
+                        {canEdit && seesMoney && (
                           <details className="mt-1 font-normal">
                             <summary className="cursor-pointer text-xs text-brand-fg">Edit terms</summary>
                             <div className="mt-3 w-[min(56rem,80vw)]">

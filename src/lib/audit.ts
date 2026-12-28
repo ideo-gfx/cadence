@@ -25,6 +25,7 @@ export const AUDIT_CATEGORIES: [string, string][] = [
   ["documents", "Documents"],
   ["tickets", "Tickets"],
   ["pip", "PIP"],
+  ["performance", "Performance"],
 ];
 export const HR_AUDIT_CATEGORIES = ["people", "leave", "documents"];
 

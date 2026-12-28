@@ -38,7 +38,13 @@ export default async function PipDetail({ params }: { params: Promise<{ id: stri
   const name = (uid: string | null) => (people ?? []).find((p) => p.id === uid)?.full_name as string | undefined;
   const g = (goals ?? []) as PipGoal[];
   const d = (dels ?? []) as PipDeliverable[];
-  const n = (notes ?? []) as PipNote[];
+  // What leadership wrote to the manager, and the approval back-and-forth, stay away from the employee.
+  const employeeOnly = pip.employee_id === me.id && pip.manager_id !== me.id;
+  const { data: lead } = employeeOnly ? await db.from("profiles").select("id").eq("role", "executive") : { data: [] };
+  const leaders = new Set((lead ?? []).map((p) => p.id as string));
+  const n = ((notes ?? []) as PipNote[]).filter((x) =>
+    !employeeOnly || (x.kind === "note" ? !leaders.has(x.author_id ?? "") : !/^(Sent back to the manager|Withdrawn from leadership)/.test(x.body)),
+  );
   const isManager = pip.manager_id === me.id;
   const isEmployee = pip.employee_id === me.id;
   const live = pip.status !== "draft" && pip.status !== "awaiting_leadership" && pip.status !== "awaiting_acceptance";

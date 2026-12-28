@@ -103,14 +103,31 @@ export async function loadPerson(supabase: SupabaseClient, userId: string) {
 
 export async function loadSheet(supabase: SupabaseClient, month: string) {
   const [people, items, slips] = await Promise.all([
-    supabase.from("profiles").select("*").eq("active", true).order("full_name"),
+    // Leavers stay in the months they have a payslip for, so it can be checked.
+    supabase.from("profiles").select("*").order("full_name"),
     supabase.from("pay_items").select("user_id, kind, annual_amount"),
     supabase.from("payslips").select("*").eq("month", firstOf(month)),
   ]);
   return {
     ready: !payrollNotReady(items.error ?? slips.error),
-    people: (people.data ?? []) as Profile[],
+    people: ((people.data ?? []) as Profile[]).filter((p) => p.active || (slips.data ?? []).some((s) => s.user_id === p.id)),
     items: ((items.data ?? []) as PayItem[]).map((i) => ({ ...i, annual_amount: Number(i.annual_amount) })),
     slips: ((slips.data ?? []) as Payslip[]).map((s) => ({ ...s, lop_days: Number(s.lop_days), net: Number(s.net), gross: Number(s.gross) })),
   };
+}
+
+/**
+ * Days unpaid because the person wasn't employed yet, or had already left, plus
+ * their unpaid leave. Null when they weren't employed at all that month.
+ * `working` is every working day of the month.
+ */
+export function unpaidDays(
+  working: string[],
+  person: { joined_on?: string | null; last_working_day?: string | null },
+  unpaidLeave: number,
+) {
+  const { joined_on: from, last_working_day: to } = person;
+  const employed = working.filter((d) => (!from || d >= from) && (!to || d <= to)).length;
+  if (employed === 0 && working.length > 0) return null;
+  return Math.min(working.length, working.length - employed + unpaidLeave);
 }

@@ -4,7 +4,7 @@ import { formatHours } from "@/lib/workday";
 // The leadership "at a glance" block on /reports: one plain-language sentence,
 // four numbers, the week by person, what needs a decision, and hours by project.
 
-export type Cell = "approved" | "waiting" | "missing" | "leave" | "off" | "future";
+export type Cell = "approved" | "waiting" | "missing" | "leave" | "off" | "due" | "future";
 
 export type BriefingData = {
   sentence: React.ReactNode;
@@ -20,6 +20,7 @@ const cellStyle: Record<Cell, string> = {
   missing: "bg-danger/60",
   leave: "border border-line-subtle bg-subtle",
   off: "border border-dashed border-line-subtle",
+  due: "border border-dashed border-line-subtle",
   future: "bg-subtle/50",
 };
 const cellName: Record<Cell, string> = {
@@ -28,6 +29,7 @@ const cellName: Record<Cell, string> = {
   missing: "Missing",
   leave: "Leave",
   off: "Holiday",
+  due: "Due today",
   future: "Upcoming",
 };
 
@@ -55,7 +57,7 @@ export function LeadershipBriefing({ data }: { data: BriefingData }) {
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <Eyebrow>This week, by person</Eyebrow>
             <div className="flex flex-wrap gap-3 text-xs text-muted">
-              {(["approved", "waiting", "missing", "leave"] as Cell[]).map((k) => (
+              {(["approved", "waiting", "missing", "due", "leave"] as Cell[]).map((k) => (
                 <span key={k} className="flex items-center gap-1.5">
                   <i className={cx("h-2.5 w-2.5 rounded-sm", cellStyle[k])} />
                   {cellName[k]}

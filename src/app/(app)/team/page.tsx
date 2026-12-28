@@ -5,6 +5,7 @@ import { AppShell } from "@/components/AppShell";
 import { DayStrip } from "@/components/DayStrip";
 import { PendingLabel } from "@/components/NavLink";
 import { EmptyState, cx } from "@/components/ui";
+import { directory } from "@/lib/directory";
 import { canReviewDays, createClient, getProfile, homeFor, type Profile } from "@/lib/supabase/server";
 import {
   BACKFILL_DAYS,
@@ -72,7 +73,8 @@ export default async function TeamPage({
     .neq("role", "executive")
     .order("full_name");
   const visible = (peopleData ?? []) as Profile[];
-  const nameOf = new Map(visible.map((p) => [p.id, p.full_name || p.email]));
+  // Names only, including managers this person can't otherwise read.
+  const nameOf = new Map((await directory()).map((p) => [p.id, p.full_name || p.email]));
 
   // People whose day I can approve: my direct reports, plus the teams I'm backing up today.
   const canApprove = (p: Profile) =>

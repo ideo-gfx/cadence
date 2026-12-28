@@ -3,9 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { loadAttendance } from "@/lib/attendance";
 import { BANKS } from "@/lib/banks";
-import { buildPayslip, firstOf, payrollNotReady, type PayItem, type PayKind } from "@/lib/payroll";
+import { buildPayslip, firstOf, payrollNotReady, unpaidDays, type PayItem, type PayKind } from "@/lib/payroll";
 import { createClient, getProfile, type Profile } from "@/lib/supabase/server";
-import { teamToday } from "@/lib/workday";
+import { addDays, isWorkingDay, teamToday } from "@/lib/workday";
 
 export type ActionState = { ok: boolean; message: string } | null;
 const SETUP = "Payroll isn't switched on yet. Run supabase/migrations/0019_payroll.sql in the Supabase SQL Editor.";
@@ -96,18 +96,32 @@ export async function generateMonth(month: string): Promise<ActionState> {
     const items = (itemData ?? []) as PayItem[];
     const { data: existing } = await supabase.from("payslips").select("user_id, disbursed_at").eq("month", firstOf(month));
     const locked = new Set((existing ?? []).filter((s) => s.disbursed_at).map((s) => s.user_id as string));
-    const fallbackDays = Math.max(0, ...attendance.rows.map((r) => r.workingDays));
+    // Pay is a share of the whole month's working days, so joiners and leavers are pro-rated.
+    const working: string[] = [];
+    for (let d = attendance.from; d <= attendance.to; d = addDays(d, 1)) if (isWorkingDay(d) && !attendance.holidays.has(d)) working.push(d);
+    const { data: people, error: peopleError } = await supabase.from("profiles").select("id, joined_on, last_working_day, active");
+    if (peopleError) return fail(peopleError);
+    const personById = new Map((people ?? []).map((p) => [p.id as string, p as { joined_on: string | null; last_working_day: string | null; active: boolean }]));
     const byPerson = new Map<string, PayItem[]>();
     for (const i of items) byPerson.set(i.user_id, [...(byPerson.get(i.user_id) ?? []), i]);
+    const skipped: string[] = [];
     const rows = [...byPerson.entries()]
       .filter(([id]) => !locked.has(id))
-      .map(([id, mine]) => {
+      .flatMap(([id, mine]) => {
         const att = attendance.rows.find((r) => r.person.id === id);
-        const working = att?.workingDays ?? fallbackDays;
-        const lop = att?.leave.unpaid ?? 0;
-        return { user_id: id, month: firstOf(month), working_days: working, lop_days: lop, ...buildPayslip(mine, working, lop) };
+        const person = personById.get(id);
+        // A deactivated person with no last working day can't be pro-rated, so no draft.
+        const gone = person && person.active === false && !person.last_working_day;
+        const lop = gone ? null : unpaidDays(working, person ?? {}, att?.leave.unpaid ?? 0);
+        if (lop === null) { skipped.push(id); return []; } // not employed this month
+        return [{ user_id: id, month: firstOf(month), working_days: working.length, lop_days: lop, ...buildPayslip(mine, working.length, lop) }];
       });
-    if (rows.length === 0) return { ok: false, message: "Nobody has a pay structure to generate from yet." };
+    // An earlier draft for someone now outside the month must not be disbursed with the rest.
+    if (skipped.length) {
+      const { error: e3 } = await supabase.from("payslips").delete().eq("month", firstOf(month)).is("disbursed_at", null).in("user_id", skipped);
+      if (e3) return fail(e3);
+    }
+    if (rows.length === 0) return { ok: false, message: "Nobody with a pay structure was employed that month." };
     const { error: e2 } = await supabase.from("payslips").upsert(rows, { onConflict: "user_id,month" });
     if (e2) return fail(e2);
     return done(`Drafted ${rows.length} payslip${rows.length === 1 ? "" : "s"}. Check them, then mark them disbursed.`);

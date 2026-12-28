@@ -43,3 +43,7 @@ export const overallProgress = (g: Pick<Goal, "weight" | "progress">[]) => {
 };
 export const perfNotReady = (e: { message?: string } | null | undefined) => !!e?.message && /perf_/.test(e.message) && /does not exist|schema cache/.test(e.message);
 export const dayLabel = (iso: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
+
+/** Open in the manager stage, and again for a review leadership has sent back. */
+export const managerCanSubmit = (stage: string, r: { manager_done_at: string | null }) =>
+  stage === "manager" || (stage === "leadership" && !r.manager_done_at);

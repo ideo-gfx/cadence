@@ -339,7 +339,7 @@ export function PeopleList({
   const person = people.find((p) => p.id === editing);
   return (
     <>
-      <div className="overflow-x-auto rounded-xl border border-line-subtle bg-surface shadow-meld-sm">
+      <div className="relative overflow-x-auto rounded-xl border border-line-subtle bg-surface shadow-meld-sm">
         <table className="w-full min-w-[52rem] text-left text-sm">
           <thead>
             <tr className="border-b border-line-subtle text-xs text-muted">

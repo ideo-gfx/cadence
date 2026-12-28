@@ -15,7 +15,8 @@ const numOrNull = (v: FormDataEntryValue | null) => {
 export async function saveBillingTerms(_prev: ActionState, form: FormData): Promise<ActionState> {
   try {
     const me = await getProfile();
-    if (!me || !canEditProjects(me)) return { ok: false, message: "You don't have permission to edit billing terms." };
+    const seesMoney = !!me && (me.is_admin || me.role === "manager" || me.role === "executive");
+    if (!me || !canEditProjects(me) || !seesMoney) return { ok: false, message: "You don't have permission to edit billing terms." };
     const projectId = String(form.get("project_id") ?? "");
     const type = String(form.get("billing_type") ?? "internal");
     if (!["fixed", "hourly", "internal"].includes(type)) return { ok: false, message: "Pick a billing type." };

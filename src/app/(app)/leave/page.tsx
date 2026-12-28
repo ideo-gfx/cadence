@@ -15,6 +15,7 @@ import {
   type LeaveState,
   type LeaveType,
 } from "@/lib/leave";
+import { directory } from "@/lib/directory";
 import { canManageLeave, canReviewDays, createClient, getProfile, type Profile } from "@/lib/supabase/server";
 import { addDays, formatDay, teamToday } from "@/lib/workday";
 import {
@@ -143,9 +144,10 @@ export default async function LeavePage() {
   const requests = (requestData ?? []) as RequestRow[];
   const people = (peopleData ?? []) as Profile[];
   const byId = new Map(people.map((p) => [p.id, p]));
+  // Names only, including managers this person can't otherwise read.
+  const names = new Map((await directory()).map((p) => [p.id, p.full_name || p.email]));
   const nameOf = (id: string) => {
-    const p = byId.get(id);
-    return p ? p.full_name || p.email : "Someone";
+    return names.get(id) ?? "Someone";
   };
   const canApprove = (userId: string) => {
     const p = byId.get(userId);

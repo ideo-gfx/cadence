@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { notify } from "@/lib/notify";
 import { sendEach, sendEachWithAttachments } from "@/lib/email";
 import {
-  FULL_NAME, canCreatePip, checkIns, concernKinds, concernLabel, isLeadership, itemStatuses, managerStatuses, pipNotReady, pipRef,
+  FULL_NAME, canCreatePip, checkIns, concernKinds, isLeadership, itemStatuses, managerStatuses, pipNotReady, pipRef,
   type CheckIn, type ConcernKind, type ItemStatus, type Pip, type PipDeliverable, type PipGoal, type PipStatus,
 } from "@/lib/pip";
 import { buildPipAgreement } from "@/lib/pip-pdf";
@@ -182,7 +182,7 @@ export async function sendBackPip(id: string, note: string): Promise<ActionState
       { pip_id: id, author_id: me.id, kind: "activity", body: "Sent back to the manager by leadership" },
       { pip_id: id, author_id: me.id, kind: "note", body: note.trim() },
     ]);
-    if (pip.manager_id) await notify([pip.manager_id], { category: "system", title: "Leadership sent your PIP back", body: note.trim(), href: `/pip/${id}` });
+    if (pip.manager_id) await notify([pip.manager_id], { category: "system", title: "Leadership sent your PIP back", body: "Open the plan to read the note.", href: `/pip/${id}` });
     revalidatePath("/pip");
     revalidatePath("/pip/approvals");
     revalidatePath(`/pip/${id}`);
@@ -258,12 +258,14 @@ export async function updatePip(u: PipUpdate): Promise<ActionState> {
     const isManager = pip.manager_id === me.id;
     const isEmployee = pip.employee_id === me.id;
     if (!isManager && !isEmployee) return { ok: false, message: "Only the manager or the employee can update this PIP." };
-    if (pip.status === "draft" || pip.status === "awaiting_acceptance") return { ok: false, message: "The employee hasn't accepted this PIP yet." };
+    if (pip.status === "draft" || pip.status === "awaiting_leadership" || pip.status === "awaiting_acceptance") return { ok: false, message: "The employee hasn't accepted this PIP yet." };
     // The overall status belongs to the manager; the employee only moves their own goals and deliverables.
     if (isManager && !managerStatuses.includes(u.status)) return { ok: false, message: "Pick a status." };
     for (const x of [...u.goals, ...u.deliverables]) if (!itemStatuses.includes(x.status)) return { ok: false, message: "Bad status." };
     const now = new Date().toISOString();
-    await db.from("pips").update(isManager ? { status: u.status, updated_at: now } : { updated_at: now }).eq("id", u.id);
+    // Only if the status hasn't moved since it was checked above.
+    const { data: moved } = await db.from("pips").update(isManager ? { status: u.status, updated_at: now } : { updated_at: now }).eq("id", u.id).eq("status", pip.status).select("id");
+    if (!moved?.length) return { ok: false, message: "This plan just changed. Refresh and try again." };
     for (const g of u.goals) await db.from("pip_goals").update({ status: g.status }).eq("id", g.id).eq("pip_id", u.id);
     for (const d of u.deliverables) await db.from("pip_deliverables").update({ status: d.status }).eq("id", d.id).eq("pip_id", u.id);
     const notes: { pip_id: string; author_id: string; kind: "note" | "activity"; body: string }[] = [];
@@ -271,9 +273,9 @@ export async function updatePip(u: PipUpdate): Promise<ActionState> {
     if (u.note.trim()) notes.push({ pip_id: u.id, author_id: me.id, kind: "note", body: u.note.trim() });
     if (notes.length) await db.from("pip_notes").insert(notes);
     if (isManager) {
-      await notify([pip.employee_id], { category: "system", title: "Your PIP was updated", body: u.note.trim() || `Status: ${u.status.replace("_", " ")}`, href: "/pip" });
+      await notify([pip.employee_id], { category: "system", title: "Your PIP was updated", body: "Open it to see the update.", href: "/pip" });
     } else {
-      await notify([pip.manager_id], { category: "system", title: `${me.full_name} updated their PIP progress`, body: u.note.trim() || "Goal and deliverable statuses were updated.", href: `/pip/${u.id}` });
+      await notify([pip.manager_id], { category: "system", title: `${me.full_name} updated their PIP progress`, body: "Open the plan to see it.", href: `/pip/${u.id}` });
     }
     revalidatePath("/pip");
     revalidatePath(`/pip/${u.id}`);
@@ -298,7 +300,7 @@ export async function raiseConcern(input: { kind: ConcernKind; body: string; nee
       employee_id: me.id, pip_id: pip.id, manager_id: pip.manager_id, kind: input.kind, body: input.body.trim(), need: input.need.trim(),
     });
     if (error) return fail(error);
-    await notify([pip.manager_id], { category: "system", title: `${me.full_name} raised a ${concernLabel[input.kind].toLowerCase()} concern`, body: "Approve it to send it to leadership, or reject it.", href: "/pip?tab=concerns" });
+    await notify([pip.manager_id], { category: "system", title: `${me.full_name} raised a PIP concern`, body: "Approve it to send it to leadership, or reject it.", href: "/pip?tab=concerns" });
     revalidatePath("/pip");
     return { ok: true, message: "Concern sent to your manager." };
   } catch (e) {
@@ -326,7 +328,7 @@ export async function managerDecision(id: string, approve: boolean, note: string
       body: approve ? "A manager approved it. Your decision is needed." : "For your information. No action needed.",
       href: "/pip/concerns",
     });
-    await notify([c.employee_id], { category: "system", title: approve ? "Your concern went to leadership" : "Your manager rejected your concern", body: note.trim() || undefined, href: "/pip" });
+    await notify([c.employee_id], { category: "system", title: approve ? "Your concern went to leadership" : "Your manager rejected your concern", href: "/pip" });
     revalidatePath("/pip");
     revalidatePath("/pip/concerns");
     return { ok: true, message: approve ? "Sent to leadership." : "Rejected. Leadership has been informed." };
@@ -346,7 +348,7 @@ export async function leadershipDecision(id: string, approve: boolean, note: str
     await db.from("pip_concerns").update({
       status: approve ? "approved" : "rejected_by_leadership", leadership_id: me.id, leadership_note: note.trim(), leadership_decided_at: new Date().toISOString(),
     }).eq("id", id);
-    await notify([c.employee_id, c.manager_id], { category: "system", title: approve ? "PIP concern approved" : "PIP concern rejected by leadership", body: note.trim() || undefined, href: "/pip" });
+    await notify([c.employee_id, c.manager_id], { category: "system", title: approve ? "PIP concern approved" : "PIP concern rejected by leadership", href: "/pip" });
     revalidatePath("/pip");
     revalidatePath("/pip/concerns");
     return { ok: true, message: approve ? "Approved." : "Rejected." };

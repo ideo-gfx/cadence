@@ -159,7 +159,7 @@ function SlipCard({ month, slip, own, editable, userId, canPdf }: { month: strin
           </div>
           {editable && (
             <div className="grid gap-2">
-              <p className="text-xs text-muted">Loss-of-pay days</p>
+              <p className="text-xs text-muted">Unpaid days (includes days before joining or after leaving)</p>
               <LopEditor slipId={slip.id} userId={userId} lop={slip.lop_days} />
               <RowDisburse month={month} userId={userId} />
             </div>

@@ -74,7 +74,7 @@ export default async function PayrollPage({ searchParams }: { searchParams: Prom
               <th className="px-4 py-3 text-right font-medium">Annual fixed</th>
               <th className="px-4 py-3 text-right font-medium">Variable</th>
               <th className="px-4 py-3 text-right font-medium">Deductions</th>
-              <th className="px-4 py-3 text-right font-medium">LOP days</th>
+              <th className="px-4 py-3 text-right font-medium">Unpaid days</th>
               <th className="px-4 py-3 text-right font-medium">Net this month</th>
               <th className="px-4 py-3 font-medium">Status</th>
               {edits && <th className="w-36" />}

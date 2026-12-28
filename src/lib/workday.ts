@@ -1,6 +1,15 @@
 // Shared rules for the working day. Change the hours here (or with the
 // NEXT_PUBLIC_WORKDAY_HOURS env var) if the team's normal day changes.
 
+/** Timesheets are due by 10 PM team time, when the daily report goes out. */
+export const CUTOFF_HOUR = 22;
+
+/** True while today's timesheet is still due rather than missing. */
+export function beforeCutoff(now = new Date()) {
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: TEAM_TIME_ZONE }).format(now));
+  return hour < CUTOFF_HOUR;
+}
+
 /** Team hours are 10 AM to 7 PM with an hour for lunch. */
 export const WORKDAY_HOURS = Number(process.env.NEXT_PUBLIC_WORKDAY_HOURS ?? 8) || 8;
 /** Days in the quick strip on Today and Team. */

@@ -4,6 +4,7 @@ import { AppShell } from "@/components/AppShell";
 import Link from "next/link";
 import { Badge, Card, Eyebrow, Notice } from "@/components/ui";
 import { DayPicker } from "@/components/DayPicker";
+import { directory } from "@/lib/directory";
 import { approvedLeaveOn, fullDayLeaveOn, halfDayLeaveOn, onLeaveText } from "@/lib/punches";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import {
@@ -71,7 +72,7 @@ export default async function EntryPage({ searchParams }: { searchParams: Promis
       .lte("work_date", end),
     supabase.from("projects").select("id, name, active").order("name"),
     profile.manager_id
-      ? supabase.from("profiles").select("full_name, email").eq("id", profile.manager_id).maybeSingle()
+      ? directory([profile.manager_id]).then((d) => ({ data: d[0] ?? null }))
       : Promise.resolve({ data: null }),
     supabase.from("holidays").select("name").eq("holiday_date", date).maybeSingle(),
     supabase.from("holidays").select("holiday_date").gte("holiday_date", oldest).lte("holiday_date", end),

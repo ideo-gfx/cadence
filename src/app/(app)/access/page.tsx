@@ -4,6 +4,7 @@ import { accessLabel, accessOf } from "@/lib/people";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { Badge, Card, EmptyState, Eyebrow } from "@/components/ui";
+import { directory } from "@/lib/directory";
 import { createClient, getProfile, homeFor, type Profile } from "@/lib/supabase/server";
 import { formatDay, teamToday } from "@/lib/workday";
 import { BackupApproverForm, ProjectPermissionToggle, RemoveBackupButton } from "./forms";
@@ -51,12 +52,14 @@ export default async function AccessPage() {
   ]);
   const people = (peopleData ?? []) as Profile[];
   const delegations = (delegationData ?? []) as Delegation[];
-  const nameOf = new Map(people.map((p) => [p.id, p.full_name || p.email]));
+  // Colleagues outside your team can be named and picked as backup, by name and role only.
+  const everyone = (await directory()).filter((p) => p.active);
+  const nameOf = new Map(everyone.map((p) => [p.id, p.full_name || p.email]));
   const name = (id: string) => nameOf.get(id) ?? "Someone";
 
   const childrenOf = new Map<string | null, Profile[]>();
   for (const p of people) {
-    const key = p.manager_id && nameOf.has(p.manager_id) ? p.manager_id : null;
+    const key = p.manager_id && people.some((m) => m.id === p.manager_id) ? p.manager_id : null;
     childrenOf.set(key, [...(childrenOf.get(key) ?? []), p]);
   }
 
@@ -70,9 +73,9 @@ export default async function AccessPage() {
   const mine = delegations.find((d) => d.manager_id === profile.id) ?? null;
   const covering = delegations.filter((d) => d.delegate_id === profile.id && d.ends_on >= today);
   const others = profile.is_admin ? delegations.filter((d) => d.manager_id !== profile.id) : [];
-  const candidates = people
+  const candidates = everyone
     .filter((p) => p.id !== profile.id)
-    .map((p) => ({ id: p.id, name: `${p.full_name || p.email} (${roleLabel[p.role]})` }));
+    .map((p) => ({ id: p.id, name: `${p.full_name || p.email} (${roleLabel[p.role as Profile["role"]]})` }));
   const hasReports = childrenOf.has(profile.id);
 
   const renderNode = (p: Profile, depth: number): React.ReactNode => {

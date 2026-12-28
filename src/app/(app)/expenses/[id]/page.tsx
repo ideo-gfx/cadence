@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { Badge, Card } from "@/components/ui";
+import { directory } from "@/lib/directory";
 import { categoryLabel, inr, stateLabel, stateTone, toClaim, toItem, RECEIPT_OVER } from "@/lib/expenses";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import { formatDay, teamToday } from "@/lib/workday";
@@ -21,7 +22,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ id: stri
   const [{ data: itemData }, { data: projectData }, { data: people }] = await Promise.all([
     supabase.from("expense_items").select("*").eq("claim_id", id).order("spent_on"),
     supabase.from("projects").select("id, name").order("name"),
-    supabase.from("profiles").select("id, full_name, email, manager_id").in("id", [claim.user_id, claim.reviewed_by ?? claim.user_id]),
+    directory([claim.user_id, claim.reviewed_by ?? claim.user_id]).then((data) => ({ data })),
   ]);
   const items = (itemData ?? []).map(toItem);
   const projects = (projectData ?? []).map((p) => ({ id: p.id as string, name: p.name as string }));

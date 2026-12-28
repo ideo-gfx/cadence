@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { Badge, Button, Card, EmptyState, Select, cx } from "@/components/ui";
 import { createClient, getProfile, homeFor } from "@/lib/supabase/server";
+import { directory } from "@/lib/directory";
 import {
   AUDIT_CATEGORIES, AUDIT_COLUMNS, AUDIT_PAGE_SIZE, HR_AUDIT_CATEGORIES, canSeeAudit, changeLines, describe, isUuid,
   recordText, seesAllAudit, sinceFor, whenText, type AuditEntry, type Tone,
@@ -35,7 +36,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const rows = ((data ?? []) as AuditEntry[]).slice(0, AUDIT_PAGE_SIZE);
   const more = (data ?? []).length > AUDIT_PAGE_SIZE;
 
-  const { data: people } = await supabase.from("profiles").select("id, full_name").neq("full_name", "").order("full_name");
+  const people = (await directory()).filter((d) => d.full_name);
 
   const href = (o: Record<string, string>) => {
     const sp = new URLSearchParams({ days, ...(cat ? { cat } : {}), ...(person ? { person } : {}), ...o });

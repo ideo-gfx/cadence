@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { directory } from "@/lib/directory";
 import { toProject, toUtil, budgetUsed, BUDGET_WARN, type ProjectRowData, type UtilRow } from "@/lib/billing";
 import { leaveYearOf } from "@/lib/leave";
 import { fmtTime, isLate, lateByMinutes, hm, workedHours, type AttendanceSettings, type Punch } from "@/lib/punches";
@@ -106,6 +107,10 @@ export async function loadHome(supabase: SupabaseClient, me: Profile, today: str
   const myDays = (myDaysRes.data ?? []) as { work_date: string; state: string; status: string; tasks: { hours: number }[] }[];
   const hoursOf = (d: { tasks: { hours: number }[] }) => d.tasks.reduce((s, t) => s + Number(t.hours), 0);
   const nameOf = new Map(people.map((p) => [p.id, first(p)]));
+  if (me.manager_id && !nameOf.has(me.manager_id)) {
+    const [boss] = await directory([me.manager_id]);
+    if (boss) nameOf.set(boss.id, first(boss as unknown as Profile));
+  }
 
   const mine = punches.find((p) => p.user_id === me.id && p.work_date === today) ?? null;
   const workedToday = mine ? workedHours(mine) : 0;

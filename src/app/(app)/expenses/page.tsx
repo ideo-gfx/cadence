@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { Badge, Card, EmptyState, buttonClass, cx } from "@/components/ui";
+import { directory } from "@/lib/directory";
 import {
   SETUP_MESSAGE, TABS, expensesNotReady, inr, stateLabel, stateTone, toClaim,
   type Claim, type ExpenseTab,
@@ -35,7 +36,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   const supabase = await createClient();
   const [{ data: claimData, error }, { data: people }] = await Promise.all([
     supabase.from("expense_claims").select("*").order("created_at", { ascending: false }).limit(500),
-    supabase.from("profiles").select("id, full_name, email, manager_id"),
+    directory().then((data) => ({ data })),
   ]);
   if (expensesNotReady(error)) {
     return (

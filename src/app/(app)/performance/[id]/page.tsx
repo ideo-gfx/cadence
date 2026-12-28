@@ -5,7 +5,7 @@ import { AppShell } from "@/components/AppShell";
 import { Badge, Card, Eyebrow, buttonClass } from "@/components/ui";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getProfile } from "@/lib/supabase/server";
-import { isExec, overallProgress, perfNotReady, ratingLabel, stageLabel, suggestionLabel, type Cycle, type Goal, type Review } from "@/lib/performance";
+import { isExec, managerCanSubmit, overallProgress, perfNotReady, ratingLabel, stageLabel, suggestionLabel, type Cycle, type Goal, type Review } from "@/lib/performance";
 import { GoalsCard } from "../GoalsCard";
 import { ResultCard } from "../ResultCard";
 import { ApproveGoals, LeadershipForm, ManagerForm } from "../Forms";
@@ -20,10 +20,10 @@ export default async function ReviewDetail({ params }: { params: Promise<{ id: s
   const review = r as Review | null;
   if (!review) notFound();
   const mine = review.employee_id === me.id;
-  const manager = review.manager_id === me.id || me.backup_for.includes(review.manager_id ?? "");
+  const manager = !mine && (review.manager_id === me.id || me.backup_for.includes(review.manager_id ?? ""));
   const exec = isExec(me);
   if (!mine && !manager && !exec && !me.is_hr && !me.is_admin) notFound();
-  if (mine && !manager) return <Forward to="/performance" />;
+  if (mine) return <Forward to="/performance" />;
   const [{ data: c }, { data: g }, { data: e }] = await Promise.all([
     db.from("perf_cycles").select("*").eq("id", review.cycle_id).maybeSingle(),
     db.from("perf_goals").select("*").eq("review_id", id).order("position"),
@@ -43,7 +43,7 @@ export default async function ReviewDetail({ params }: { params: Promise<{ id: s
         {seesRatings && !review.goals_only && review.self_done_at && (
           <Card className="p-5"><Eyebrow>Their self review</Eyebrow><p className="mt-2 text-sm text-fg">{review.self_rating}/5 · {ratingLabel[review.self_rating ?? 3]}</p><p className="mt-1 text-sm text-fg-secondary">{review.self_comment}</p></Card>
         )}
-        {manager && !review.goals_only && cycle.stage === "manager" && (
+        {manager && !review.goals_only && managerCanSubmit(cycle.stage, review) && (
           <Card className="p-5">
             <Eyebrow>Your review</Eyebrow>
             {review.leadership_note && <p className="mt-2 text-sm text-danger">Sent back by leadership: {review.leadership_note}</p>}

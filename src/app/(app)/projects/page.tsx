@@ -2,6 +2,7 @@ import { Forward } from "@/components/Forward";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { Card, EmptyState, Eyebrow } from "@/components/ui";
+import { directory } from "@/lib/directory";
 import { canEditProjects, createClient, getProfile, homeFor } from "@/lib/supabase/server";
 import { billingTypeLabel, type BillingType } from "@/lib/billing";
 import { AddProjectForm, ProjectRow } from "./forms";
@@ -14,7 +15,7 @@ export default async function ProjectsPage() {
   const supabase = await createClient();
   const [{ data }, { data: peopleData }] = await Promise.all([
     supabase.from("projects").select("id, name, active, lead_id").order("active", { ascending: false }).order("name"),
-    supabase.from("profiles").select("id, full_name, email").eq("active", true).order("full_name"),
+    directory().then((d) => ({ data: d.filter((p) => p.active) })),
   ]);
   const projects = data ?? [];
   // Billing terms are visible to admins, managers and leadership only.

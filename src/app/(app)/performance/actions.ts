@@ -5,7 +5,7 @@ import { getProfile, type Profile } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { notify } from "@/lib/notify";
 import {
-  CATEGORIES, RATING_AREAS, canRunCycles, goalStatuses, isExec, nextStage, perfNotReady, stageLabel,
+  CATEGORIES, RATING_AREAS, canRunCycles, goalStatuses, isExec, managerCanSubmit, nextStage, perfNotReady, stageLabel,
   type Cycle, type Goal, type GoalStatus, type Review, type Suggestion,
 } from "@/lib/performance";
 
@@ -23,7 +23,8 @@ async function load(db: Db, reviewId: string) {
   return { review, cycle: c as Cycle };
 }
 const done = (id?: string) => { revalidatePath("/performance"); revalidatePath("/performance/cycles"); if (id) revalidatePath(`/performance/${id}`); };
-const isMyManager = (me: Profile, r: Review) => r.manager_id === me.id || me.backup_for.includes(r.manager_id ?? "");
+// Never your own review, even as your manager's backup approver.
+const isMyManager = (me: Profile, r: Review) => r.employee_id !== me.id && (r.manager_id === me.id || me.backup_for.includes(r.manager_id ?? ""));
 
 /** HR opens a cycle for everyone except admin and leadership. */
 export async function createCycle(input: { name: string; start: string; end: string }): Promise<ActionState> {
@@ -62,6 +63,8 @@ export async function advanceCycle(cycleId: string): Promise<ActionState> {
     const { data: rs } = await db.from("perf_reviews").select("*").eq("cycle_id", cycleId);
     const reviews = (rs ?? []) as Review[];
     if (next === "shared" && !reviews.some((r) => r.approved_at)) return { ok: false, message: "Leadership has not approved any review yet." };
+    const pending = next === "shared" ? reviews.filter((r) => !r.goals_only && !r.approved_at && r.leadership_note).length : 0;
+    if (pending) return { ok: false, message: `${pending} review${pending === 1 ? " was" : "s were"} sent back and still need approval.` };
     const { error } = await db.from("perf_cycles").update({ stage: next }).eq("id", cycleId);
     if (error) return fail(error);
     if (next === "self") await notify(reviews.filter((r) => !r.goals_only).map((r) => r.employee_id), { category: "system", title: `${cycle.name}: self review is open`, body: "Rate your own work and add a short comment.", href: "/performance" });
@@ -206,7 +209,7 @@ export async function submitManager(reviewId: string, input: { ratings: Record<s
     const l = await load(db, reviewId);
     if (!l || !isMyManager(me, l.review)) return { ok: false, message: "Only the manager reviews this person." };
     if (l.review.goals_only) return { ok: false, message: "Interns have goals only." };
-    if (l.cycle.stage !== "manager") return { ok: false, message: "Manager review is not open." };
+    if (!managerCanSubmit(l.cycle.stage, l.review)) return { ok: false, message: "Manager review is not open." };
     const ratings: Record<string, number> = {};
     for (const [k] of RATING_AREAS) {
       const v = input.ratings[k];
@@ -218,6 +221,10 @@ export async function submitManager(reviewId: string, input: { ratings: Record<s
     const suggestion = (["none", "increment", "promotion", "pip"] as const).includes(input.suggestion) ? input.suggestion : "none";
     const { error } = await db.from("perf_reviews").update({ ratings, overall: input.overall, manager_comment: input.comment.trim().slice(0, 3000), suggestion, manager_done_at: new Date().toISOString() }).eq("id", reviewId);
     if (error) return fail(error);
+    if (l.cycle.stage === "leadership") {
+      const { data: lead } = await db.from("profiles").select("id").eq("role", "executive").eq("active", true);
+      await notify((lead ?? []).map((p) => p.id as string), { category: "system", title: "A sent-back review is ready again", body: l.cycle.name, href: `/performance/${reviewId}` });
+    }
     done(reviewId);
     return { ok: true, message: "Sent to leadership." };
   } catch (e) { return fail(e); }
@@ -239,7 +246,7 @@ export async function leadershipDecision(reviewId: string, approve: boolean, not
       if (!note.trim()) return { ok: false, message: "Say what the manager should change." };
       const { error } = await db.from("perf_reviews").update({ manager_done_at: null, approved_at: null, leadership_note: note.trim() }).eq("id", reviewId);
       if (error) return fail(error);
-      await notify([l.review.manager_id], { category: "system", title: "A review was sent back", body: note.trim(), href: `/performance/${reviewId}` });
+      await notify([l.review.manager_id], { category: "system", title: "A review was sent back", body: "Open it to read leadership's note.", href: `/performance/${reviewId}` });
     }
     done(reviewId);
     return { ok: true, message: approve ? "Approved." : "Sent back to the manager." };

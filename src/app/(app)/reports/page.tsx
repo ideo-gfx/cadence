@@ -6,9 +6,9 @@ import { LeadershipBriefing, type BriefingData, type Cell } from "@/components/L
 import { TaskList } from "@/components/TaskList";
 import { Badge, Card, Eyebrow, cx } from "@/components/ui";
 import { emailConfigured } from "@/lib/email";
-import { buildReport, type DailyReport, type ReportTeam } from "@/lib/report";
+import { buildReport, employedOn, type DailyReport, type ReportTeam } from "@/lib/report";
 import { createClient, getProfile, homeFor } from "@/lib/supabase/server";
-import { addDays, dayStatusLabel, formatDay, formatHours, isDayOff, isIsoDate, isWorkingDay, teamToday } from "@/lib/workday";
+import { addDays, beforeCutoff, dayStatusLabel, formatDay, formatHours, isDayOff, isIsoDate, isWorkingDay, teamToday } from "@/lib/workday";
 
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
   const profile = await getProfile();
@@ -74,7 +74,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
       <h2 className="mt-10 text-sm font-semibold text-fg-secondary">Details by team</h2>
       {report.teams.map((team) => (
-        <TeamSection key={team.managerName} team={team} offDay={offDay} />
+        <TeamSection key={team.managerName} team={team} offDay={offDay} due={date === today && beforeCutoff()} />
       ))}
 
       {report.late.length > 0 && (
@@ -100,7 +100,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   );
 }
 
-function TeamSection({ team, offDay }: { team: ReportTeam; offDay: boolean }) {
+function TeamSection({ team, offDay, due }: { team: ReportTeam; offDay: boolean; due: boolean }) {
   const working = team.approved.filter((p) => !team.onLeave.includes(p));
   const notSubmitted = offDay ? [] : team.notSubmitted;
   return (
@@ -168,7 +168,7 @@ function TeamSection({ team, offDay }: { team: ReportTeam; offDay: boolean }) {
             ))}
             {notSubmitted.map((p) => (
               <li key={p.id}>
-                {p.name} <span className="text-muted">(not submitted)</span>
+                {p.name} <span className="text-muted">({due ? "due by 10 PM" : "not submitted"})</span>
               </li>
             ))}
           </Mini>
@@ -218,6 +218,7 @@ async function buildBriefing(
 
   const people = report.teams.flatMap((tm) => tm.people.map((p) => ({ p, team: tm.managerName.replace(/'s team$/, "") })));
   const nameById = new Map(people.map(({ p }) => [p.id, p.name]));
+  const personById = new Map(people.map(({ p }) => [p.id, p]));
 
   const [{ data: weekDays }, { data: weekHolidays }, { data: pending }] = await Promise.all([
     supabase.from("days").select("user_id, work_date, state, status").gte("work_date", weekDates[0]).lte("work_date", weekDates[4]),
@@ -233,7 +234,9 @@ async function buildBriefing(
     const day = dayAt.get(`${id}|${d}`);
     if (day?.state === "approved") return day.status && isDayOff(day.status) ? "leave" : "approved";
     if (day?.state === "submitted") return "waiting";
-    return "missing";
+    const person = personById.get(id);
+    if (person && !employedOn(person, d)) return "off";
+    return d === today && beforeCutoff() ? "due" : "missing";
   };
 
   const blockers = report.teams.flatMap((tm) => tm.blockers);

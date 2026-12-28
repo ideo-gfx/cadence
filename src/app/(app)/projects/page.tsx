@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { Card, EmptyState, Eyebrow } from "@/components/ui";
@@ -8,7 +9,7 @@ import { AddProjectForm, ProjectRow } from "./forms";
 export default async function ProjectsPage() {
   const profile = await getProfile();
   if (!profile) redirect("/");
-  if (!canEditProjects(profile)) redirect(homeFor[profile.role]);
+  if (!canEditProjects(profile)) return <Forward to={homeFor[profile.role]} />;
 
   const supabase = await createClient();
   const [{ data }, { data: peopleData }] = await Promise.all([

@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { EmptyState } from "@/components/ui";
@@ -9,7 +10,7 @@ export default async function JoiningPage() {
   const me = await getProfile();
   if (!me) redirect("/");
   const { ready, data } = await loadJoining(await createClient(), me.id);
-  if (data && !needsEmployee(data.form)) redirect("/documents/me");
+  if (data && !needsEmployee(data.form)) return <Forward to="/documents/me" />;
   return (
     <AppShell title="Your joining form" description="Upload your documents once. HR checks them and runs your background verification.">
       {data ? (

@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import Link from "next/link";
@@ -44,7 +45,7 @@ type DayRow = {
 export default async function EntryPage({ searchParams }: { searchParams: Promise<{ date?: string; end?: string }> }) {
   const profile = await getProfile();
   if (!profile) redirect("/");
-  if (profile.role === "executive") redirect("/reports");
+  if (profile.role === "executive") return <Forward to="/reports" />;
 
   const today = teamToday();
   const { date: asked, end: askedEnd } = await searchParams;

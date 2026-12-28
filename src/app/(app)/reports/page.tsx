@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
 import { DayStrip } from "@/components/DayStrip";
@@ -12,7 +13,7 @@ import { addDays, dayStatusLabel, formatDay, formatHours, isDayOff, isIsoDate, i
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
   const profile = await getProfile();
   if (!profile) redirect("/");
-  if (profile.role !== "executive" && !profile.is_admin) redirect(homeFor[profile.role]);
+  if (profile.role !== "executive" && !profile.is_admin) return <Forward to={homeFor[profile.role]} />;
 
   const today = teamToday();
   const { date: asked } = await searchParams;

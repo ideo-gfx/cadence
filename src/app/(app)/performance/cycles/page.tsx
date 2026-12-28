@@ -1,3 +1,4 @@
+import { Forward } from "@/components/Forward";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -10,7 +11,7 @@ import { AdvanceButton, CycleForm } from "../Forms";
 export default async function Cycles() {
   const me = await getProfile();
   if (!me) redirect("/");
-  if (!seesCycles(me)) redirect("/performance");
+  if (!seesCycles(me)) return <Forward to="/performance" />;
   const db = createAdminClient();
   const { data: cs, error } = await db.from("perf_cycles").select("*").order("created_at", { ascending: false });
   if (error && perfNotReady(error)) {

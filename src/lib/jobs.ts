@@ -8,6 +8,7 @@ import { buildReport } from "./report";
 import { reportHtml, reportSubject, reportText } from "./report-email";
 import { formatDay, isWorkingDay } from "./workday";
 import { notify } from "./notify";
+import { isLastWorkingDayOfMonth, loadMonthEnd, monthEndEmail, openDays } from "./month-end";
 import { runChecklistJob } from "./checklists";
 
 // Scheduled jobs. Each runs at most once per date and kind (report_runs).
@@ -26,7 +27,8 @@ export type JobKind =
   | "chat_clockin"
   | "chat_timesheet"
   | "xmas_greeting"
-  | "newyear_greeting";
+  | "newyear_greeting"
+  | "month_end";
 export type JobResult = { kind: JobKind; date: string; status: "done" | "skipped"; detail: string };
 
 /** Claims today's run, or returns false if it already ran. */
@@ -428,4 +430,36 @@ export async function newYearGreeting(db: SupabaseClient, today: string): Promis
   if (res.error) console.error(`[newyear] stopped after ${res.sent.length}: ${res.error}`);
   await finish(db, today, kind, res.sent.length > 0, res.sent.length);
   return { kind, date: today, status: "done", detail: res.sent.length ? `Sent ${res.sent.length} of ${to.length} greeting(s)${res.error ? `; stopped: ${res.error}` : ""}.` : `Not sent (${res.error ?? "email is off"}).` };
+}
+
+/**
+ * 12 PM IST on the last working day of the month: one mail to each person with open days
+ * (no timesheet, draft, sent back) or days waiting for their manager. Skips everyone else.
+ */
+export async function monthEndReminder(db: SupabaseClient, today: string): Promise<JobResult> {
+  const kind = "month_end";
+  const data = await loadMonthEnd(db, today);
+  if (!isLastWorkingDayOfMonth(today, data.holidays)) return skip(kind, today, "Not the last working day of the month.");
+  if (!(await claim(db, today, kind))) return skip(kind, today, "Already sent.");
+
+  const nameOf = new Map(data.people.map((p) => [p.id as string, (p.full_name as string | null) || (p.email as string)]));
+  const items: { to: string; subject: string; html: string; text: string }[] = [];
+  for (const p of data.people) {
+    if (!p.email || isTestAccount(p.email as string)) continue;
+    const days = openDays({
+      today,
+      holidays: data.holidays,
+      joinedOn: p.joined_on as string | null | undefined,
+      lastWorkingDay: p.last_working_day as string | null | undefined,
+      days: data.days.filter((d) => d.user_id === p.id) as { work_date: string; state: string; status: string }[],
+      leave: data.leave.filter((l) => l.user_id === p.id) as { starts_on: string; ends_on: string }[],
+    });
+    if (days.length === 0) continue;
+    const manager = p.manager_id ? nameOf.get(p.manager_id as string) ?? null : null;
+    items.push({ to: p.email as string, ...monthEndEmail({ name: p.full_name as string | null, today, days, manager }) });
+  }
+  const res = await sendEach(items);
+  if (res.error) console.error(`[month-end] stopped after ${res.sent.length}: ${res.error}`);
+  await finish(db, today, kind, res.sent.length > 0, res.sent.length);
+  return { kind, date: today, status: "done", detail: items.length ? `${res.sent.length} of ${items.length} reminder(s) sent${res.error ? `; stopped: ${res.error}` : ""}${res.sent.length ? "" : " (email off)"}.` : "Everyone is up to date." };
 }

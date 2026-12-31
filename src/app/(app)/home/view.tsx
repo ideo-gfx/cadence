@@ -19,6 +19,29 @@ function Confetti() {
   );
 }
 
+function NewYearBackdrop() {
+  const burst = (cx: number, cy: number, r: number, color: string) => (
+    <g stroke={color} strokeWidth="1" strokeLinecap="round" fill="none" opacity="0.5">
+      {Array.from({ length: 14 }).map((_, i) => {
+        const a = (i / 14) * Math.PI * 2;
+        return <line key={i} x1={cx + Math.cos(a) * r * 0.45} y1={cy + Math.sin(a) * r * 0.45} x2={cx + Math.cos(a) * r} y2={cy + Math.sin(a) * r} />;
+      })}
+    </g>
+  );
+  return (
+    <div aria-hidden className="ny-glow pointer-events-none absolute inset-x-0 -top-28 h-80 overflow-hidden">
+      <svg className="absolute right-0 top-0 h-full w-[60%]" viewBox="0 0 300 120" preserveAspectRatio="xMaxYMin slice">
+        {burst(185, 50, 36, "#d44784")}{burst(120, 62, 22, "#e8c872")}{burst(235, 40, 18, "#8ea5ff")}
+      </svg>
+      <svg className="absolute inset-0 size-full opacity-60" preserveAspectRatio="none" viewBox="0 0 100 50">
+        {CONFETTI.map(([x, y, c], i) => (
+          <rect key={i} x={x} y={y / 2} width={0.7} height={1.6} rx={0.2} fill={c} transform={`rotate(${(i * 47) % 180} ${x} ${y / 2})`} />
+        ))}
+      </svg>
+    </div>
+  );
+}
+
 function KpiCard({ k }: { k: Kpi }) {
   return (
     <Link href={k.href} className="block">
@@ -27,7 +50,7 @@ function KpiCard({ k }: { k: Kpi }) {
         <p className="mt-2 text-2xl font-semibold tracking-tight text-fg">{k.value}</p>
         {k.progress != null && (
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-subtle">
-            <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, k.progress)}%` }} />
+            <div className="kpi-bar h-full rounded-full bg-primary" style={{ width: `${Math.min(100, k.progress)}%` }} />
           </div>
         )}
         <div className="mt-2 flex items-start justify-between gap-2 text-xs text-muted">
@@ -207,7 +230,7 @@ export function HomeView({ newYear = false, h, offToday, leave = null, dateLabel
   const mine = h.mine;
   const banner = (
     <Card
-      className={`relative flex flex-wrap items-center gap-5 overflow-hidden p-5 ${newYear ? "border-[#e8c872]/40" : "border-primary/30 bg-gradient-to-r from-primary-light to-surface"}`}
+      className={`relative flex flex-wrap items-center gap-5 overflow-hidden p-5 ${newYear ? "border-[#c8a03c]/45" : "border-primary/30 bg-gradient-to-r from-primary-light to-surface"}`}
       style={newYear ? { background: "linear-gradient(120deg, rgba(232,200,114,0.16), rgba(185,45,99,0.14) 55%, transparent)" } : undefined}
     >
       {newYear && <Confetti />}
@@ -252,7 +275,7 @@ export function HomeView({ newYear = false, h, offToday, leave = null, dateLabel
           </p>
         )}
       </div>
-      {newYear && <p className="relative text-xs font-medium tracking-[0.2em]" style={{ color: "#e8c872" }}>HAPPY 2027</p>}
+      {newYear && <p className="relative text-xs font-medium tracking-[0.2em]" style={{ color: "var(--ny-gold)" }}>HAPPY 2027</p>}
       <CheckInButton checkedIn={!!mine?.check_in_at} checkedOut={!!mine?.check_out_at} offReason={offToday} leave={leave} dateLabel={dateLabel} punch={mine?.check_in_at ? { checkInAt: mine.check_in_at, breakMinutes: mine.break_minutes ?? 0, onBreakSince: mine.on_break_since ?? null } : undefined} />
     </Card>
   );
@@ -294,9 +317,12 @@ export function HomeView({ newYear = false, h, offToday, leave = null, dateLabel
   }
 
   return (
-    <div className="space-y-4">
-      {banner}
-      {body}
+    <div className={newYear ? "ny relative" : undefined}>
+      {newYear && <NewYearBackdrop />}
+      <div className="relative space-y-4">
+        {banner}
+        {body}
+      </div>
     </div>
   );
 }

@@ -274,3 +274,19 @@ html[data-splash="1"] .splash {
   .cpin-dl { transform: translateX(-96px); } .cpin-dr { transform: translateX(96px); }
   .cpin-led { fill: #34d399; } .cpin-tick, .cpin-person, .cpin-hall, .cpin-brk { opacity: 1; stroke: #34d399; }
 }
+
+/* New Year home theme (src/lib/newyear.ts). Gold is darkened in light mode so it stays readable. */
+.ny {
+  --ny-gold: light-dark(#a07a14, #e8c872);
+}
+.ny .eyebrow {
+  color: var(--ny-gold);
+}
+.ny .kpi-bar {
+  background: linear-gradient(90deg, #b92d63, var(--ny-gold));
+}
+.ny-glow {
+  background:
+    radial-gradient(ellipse 70% 100% at 70% 0%, light-dark(rgba(232, 200, 114, 0.2), rgba(232, 200, 114, 0.16)), transparent 70%),
+    radial-gradient(ellipse 50% 100% at 10% 0%, rgba(185, 45, 99, 0.16), transparent 70%);
+}

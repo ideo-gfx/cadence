@@ -5,6 +5,20 @@ import type { HomeData, Kpi, Panel } from "@/lib/home";
 import { WORKDAY_HOURS } from "@/lib/workday";
 import { CheckInButton, MarkLocation } from "../checkin/forms";
 
+const CONFETTI: [number, number, string][] = [
+  [6, 18, "#d44784"], [14, 62, "#e8c872"], [22, 30, "#8ea5ff"], [31, 78, "#d44784"], [40, 14, "#e8c872"], [52, 70, "#8ea5ff"],
+  [60, 24, "#d44784"], [68, 82, "#e8c872"], [76, 40, "#8ea5ff"], [84, 16, "#e8c872"], [91, 66, "#d44784"], [96, 34, "#e8c872"],
+];
+function Confetti() {
+  return (
+    <svg aria-hidden className="pointer-events-none absolute inset-0 size-full opacity-55" preserveAspectRatio="none" viewBox="0 0 100 100">
+      {CONFETTI.map(([x, y, c], i) => (
+        <rect key={i} x={x} y={y} width={1.1} height={2.2} rx={0.3} fill={c} transform={`rotate(${(i * 47) % 180} ${x} ${y})`} />
+      ))}
+    </svg>
+  );
+}
+
 function KpiCard({ k }: { k: Kpi }) {
   return (
     <Link href={k.href} className="block">
@@ -189,11 +203,15 @@ function Panels({ list, className = "" }: { list: Panel[]; className?: string })
 }
 
 
-export function HomeView({ h, offToday, leave = null, dateLabel, hoursText, lateAfter }: { h: HomeData; leave?: "approved" | "pending" | null; offToday: string | null; dateLabel: string; hoursText: string; lateAfter: string | null }) {
+export function HomeView({ newYear = false, h, offToday, leave = null, dateLabel, hoursText, lateAfter }: { newYear?: boolean; h: HomeData; leave?: "approved" | "pending" | null; offToday: string | null; dateLabel: string; hoursText: string; lateAfter: string | null }) {
   const mine = h.mine;
   const banner = (
-    <Card className="flex flex-wrap items-center gap-5 border-primary/30 bg-gradient-to-r from-primary-light to-surface p-5">
-      <div className="min-w-0 flex-1 basis-72">
+    <Card
+      className={`relative flex flex-wrap items-center gap-5 overflow-hidden p-5 ${newYear ? "border-[#e8c872]/40" : "border-primary/30 bg-gradient-to-r from-primary-light to-surface"}`}
+      style={newYear ? { background: "linear-gradient(120deg, rgba(232,200,114,0.16), rgba(185,45,99,0.14) 55%, transparent)" } : undefined}
+    >
+      {newYear && <Confetti />}
+      <div className="relative min-w-0 flex-1 basis-72">
         <Eyebrow>Today</Eyebrow>
         <p className="mt-1 text-xl font-semibold text-fg">
           {mine?.check_in_at
@@ -234,6 +252,7 @@ export function HomeView({ h, offToday, leave = null, dateLabel, hoursText, late
           </p>
         )}
       </div>
+      {newYear && <p className="relative text-xs font-medium tracking-[0.2em]" style={{ color: "#e8c872" }}>HAPPY 2027</p>}
       <CheckInButton checkedIn={!!mine?.check_in_at} checkedOut={!!mine?.check_out_at} offReason={offToday} leave={leave} dateLabel={dateLabel} punch={mine?.check_in_at ? { checkInAt: mine.check_in_at, breakMinutes: mine.break_minutes ?? 0, onBreakSince: mine.on_break_since ?? null } : undefined} />
     </Card>
   );

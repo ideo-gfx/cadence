@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { NEWYEAR_COOKIE, newYearLive } from "@/lib/newyear";
+import { NEWYEAR_COOKIE, NEWYEAR_SEEN_COOKIE, newYearLive } from "@/lib/newyear";
+import { NewYearIntro } from "@/components/NewYearIntro";
 import { AppShell } from "@/components/AppShell";
 import { loadHome, levelLabel, type HomeData } from "@/lib/home";
 import { fullDayLeaveOn } from "@/lib/punches";
@@ -24,7 +25,9 @@ const clock = (t: string) => {
 export default async function HomePage() {
   const me = await getProfile();
   if (!me) redirect("/");
-  const newYear = newYearLive() && (await cookies()).get(NEWYEAR_COOKIE)?.value !== "off";
+  const jar = await cookies();
+  const newYear = newYearLive() && jar.get(NEWYEAR_COOKIE)?.value !== "off";
+  const intro = newYear && !jar.get(NEWYEAR_SEEN_COOKIE);
   const supabase = await createClient();
   const today = teamToday();
   const h: HomeData = await loadHome(supabase, me, today);
@@ -52,6 +55,7 @@ export default async function HomePage() {
       title={`${newYear ? "Happy New Year" : greeting()}, ${firstName(me.full_name, me.email)}`}
       description={`${dateLabel} · Office hours ${hoursText} · ${levelLabel[h.level]}`}
     >
+      {intro && <NewYearIntro />}
       {showBgv && <div className="mb-4"><BgvProgress data={joining} bgv={bgv} /></div>}
       <HomeView newYear={newYear} h={h} leave={leave} offToday={offToday} dateLabel={dateLabel} hoursText={hoursText} lateAfter={lateAfter} />
     </AppShell>

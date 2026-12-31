@@ -1,9 +1,10 @@
 "use client";
 
 import Link, { useLinkStatus } from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { NAV_COOKIE } from "./navCookie";
+import { NEWYEAR_COOKIE } from "@/lib/newyear";
 import { Badge, Icon, Logo, RhythmMark, cx, type IconName } from "./ui";
 
 export type NavIcon =
@@ -69,11 +70,21 @@ export function SideNav({
   sections,
   account,
   initiallyCollapsed = false,
+  newYear,
 }: {
   sections: NavSection[];
   account: Account;
   initiallyCollapsed?: boolean;
+  newYear?: "on" | "off";
 }) {
+  const router = useRouter();
+  const [nyOn, setNyOn] = useState(newYear !== "off");
+  const toggleNewYear = () => {
+    const next = !nyOn;
+    setNyOn(next);
+    document.cookie = `${NEWYEAR_COOKIE}=${next ? "on" : "off"}; path=/; max-age=1209600; samesite=lax`;
+    router.refresh();
+  };
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(initiallyCollapsed);
   const pathname = usePathname();
@@ -232,6 +243,22 @@ export function SideNav({
               {account.role}
             </Badge>
           </div>
+          {newYear && (
+            <button
+              type="button"
+              onClick={toggleNewYear}
+              role="switch"
+              aria-checked={nyOn}
+              title={nyOn ? "Turn off the New Year theme" : "Turn on the New Year theme"}
+              className="mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-fg-secondary outline-none transition-colors hover:bg-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-focus lg:px-[10px]"
+            >
+              <span aria-hidden className="grid size-5 shrink-0 place-items-center text-base leading-none" style={{ color: "#e8c872" }}>✦</span>
+              <span className={cx("flex flex-1 items-center justify-between gap-2 truncate", fade(collapsed))}>
+                <span className="truncate">New Year theme</span>
+                <span className={cx("rounded-full px-2 py-0.5 text-2xs font-semibold", nyOn ? "bg-primary-light text-brand-fg" : "bg-subtle text-muted")}>{nyOn ? "On" : "Off"}</span>
+              </span>
+            </button>
+          )}
           <form action="/auth/signout" method="post" className="mt-1">
             <button
               aria-label="Sign out"

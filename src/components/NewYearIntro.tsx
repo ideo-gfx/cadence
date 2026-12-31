@@ -17,10 +17,19 @@ const BURSTS: { x: number; y: number; r: number; c: string; d: number }[] = [
  * The server renders it only when the cookie is missing, so the page never
  * flashes before it. Skipped for people who prefer reduced motion (globals.css).
  */
-export function NewYearIntro() {
+export function NewYearIntro({ mode = "on" }: { mode?: "on" | "off" }) {
   useEffect(() => {
     document.cookie = `${NEWYEAR_SEEN_COOKIE}=1; path=/; max-age=1209600; samesite=lax`;
   }, []);
+  if (mode === "off")
+    return (
+      <div className="ny-intro ny-intro-off" aria-hidden>
+        <div className="ny-intro-text !animate-none !opacity-100">
+          <p className="text-2xl font-semibold text-white">Back to the usual look</p>
+          <p className="mt-2 text-sm text-white/60">You can bring the New Year theme back any time.</p>
+        </div>
+      </div>
+    );
   return (
     <div className="ny-intro" aria-hidden>
       <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full">

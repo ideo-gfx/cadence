@@ -8,15 +8,21 @@ const firstName = (name: string | null) => (name ?? "").trim().split(/\s+/)[0] |
 const formUrl = () => `${siteUrl()}/joining`;
 const note = (html: string) => `<p style="margin:18px 0 0;font-size:13px;color:${MAIL.muted}">${html}</p>`;
 
+// The owner asked everyone to finish by end of day on this date. The line drops out of the emails afterwards.
+const DUE = { date: "2027-01-01", label: "end of day Friday, 1 January 2027" };
+const dueLine = () => (new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) <= DUE.date ? `Please submit by ${DUE.label}.` : "");
+
 /** Sent when HR sends someone the form. */
 export function joiningInviteEmail(fullName: string | null) {
   const first = firstName(fullName);
+  const due = dueLine();
   const html = mailLayout({
     preheader: "Upload your documents so HR can start your background verification.",
     eyebrow: "Action needed",
     title: "Submit your joining documents",
     body: `<p style="margin:0">Hi ${esc(first)},</p>
 ${p("HR has asked you to fill in your joining form. It saves as you go, so you can finish it in more than one sitting.")}
+${due ? p(`<strong>${due}</strong>`) : ""}
 ${p("<strong>Keep these ready:</strong>", 16)}
 ${mailRows([
   { title: "ID proof", detail: "Masked Aadhaar. Passport if you have one." },
@@ -28,13 +34,14 @@ ${mailButton(`${formUrl()}`, "Fill in your joining form")}
 <p style="margin:18px 0 0;font-size:13px;color:${MAIL.muted}">PDF, JPG or PNG, up to 10 MB each. Sign in with your work email. Please upload files in Cadence only; don't reply with attachments.</p>`,
     footer: "Sent because HR asked you to submit your documents.",
   });
-  const text = `Hi ${first},\n\nHR has asked you to fill in your joining form: ${formUrl()}\n\nKeep ready: masked Aadhaar, education certificates, offer and relieving letters from previous companies, and your IDEO offer or appraisal letter. PDF, JPG or PNG, up to 10 MB each. Upload files in Cadence only.\n`;
+  const text = `Hi ${first},\n\nHR has asked you to fill in your joining form: ${formUrl()}\n${due ? `${due}\n` : ""}\nKeep ready: masked Aadhaar, education certificates, offer and relieving letters from previous companies, and your IDEO offer or appraisal letter. PDF, JPG or PNG, up to 10 MB each. Upload files in Cadence only.\n`;
   return { subject: "Action needed: submit your joining documents", html, text };
 }
 
 /** Sent when HR clicks Remind. Shows where this person's own form stands. */
 export function joiningReminderEmail(fullName: string | null, data: Joining) {
   const first = firstName(fullName);
+  const due = dueLine();
   const { done, total } = progress(data);
   const returned = data.items.filter((i) => i.status === "returned");
   const rows = returned.length
@@ -62,6 +69,7 @@ export function joiningReminderEmail(fullName: string | null, data: Joining) {
     title,
     body: `<p style="margin:0">Hi ${esc(first)},</p>
 ${p(esc(lead))}
+${due ? p(`<strong>${due}</strong>`) : ""}
 ${meter}
 ${rows.length ? p(`<strong>${returned.length ? "Sent back" : "Still missing"}:</strong>`, 16) + mailRows(rows) : next}
 ${mailButton(formUrl(), "Finish your form")}
@@ -69,6 +77,6 @@ ${note("Everything you uploaded so far is saved.")}`,
     footer: "Sent because HR sent you a reminder.",
   });
   const list = rows.map((r) => `- ${r.title}${"detail" in r && r.detail ? ` (${r.detail})` : ""}`).join("\n");
-  const text = `Hi ${first},\n\n${lead}\n${done} of ${total} required files uploaded.\n${list}\n\nFinish your form: ${formUrl()}\n`;
+  const text = `Hi ${first},\n\n${lead}\n${due ? `${due}\n` : ""}${done} of ${total} required files uploaded.\n${list}\n\nFinish your form: ${formUrl()}\n`;
   return { subject: returned.length ? "Reminder: upload your documents again" : "Reminder: your joining form is waiting", html, text };
 }

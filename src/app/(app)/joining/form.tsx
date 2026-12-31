@@ -6,7 +6,7 @@ import { Badge, Button, Card, Checkbox, DateField, Field, Icon, Input, Notice, c
 import { createClient } from "@/lib/supabase/client";
 import { ALLOWED, MAX_BYTES, fileHref } from "@/lib/vault";
 import { isOpen, progress, slotLabel, type Company, type Item, type Joining, type Slot } from "@/lib/joining";
-import { removeCompany, removeItem, saveCompany, saveDetails, saveItem, submitForm, type Result } from "./actions";
+import { removeCompany, removeItem, saveCompany, saveDetails, saveEmployeeId, saveItem, submitForm, type Result } from "./actions";
 
 const STEPS = ["ID proofs", "Education", "Experience", "IDEO letter", "Review & submit"];
 
@@ -49,7 +49,11 @@ const read = (form: HTMLFormElement | null) => {
   return (k: string) => String(f.get(k) ?? "").trim();
 };
 
-export function JoiningWizard({ data }: { data: Joining }) {
+/** "set" is on the profile, "waiting" needs an admin, "blocked" has another profile change pending. */
+export type EmployeeId = { value: string; state: "open" | "set" | "waiting" | "blocked" };
+
+export function JoiningWizard({ data, employeeId }: { data: Joining; employeeId: EmployeeId }) {
+  const [empId, setEmpId] = useState(employeeId);
   const { form, items } = data;
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
@@ -114,7 +118,7 @@ export function JoiningWizard({ data }: { data: Joining }) {
         {step === 0 && <IdStep data={data} />}
         {step === 1 && <EducationStep data={data} />}
         {step === 2 && <ExperienceStep data={data} />}
-        {step === 3 && <IdeoStep data={data} />}
+        {step === 3 && <IdeoStep data={data} empId={empId} onSaved={setEmpId} />}
         {step === 4 && <ReviewStep data={data} goTo={go} />}
 
         {error && <Notice tone="danger">{error}</Notice>}
@@ -379,23 +383,39 @@ function ExperienceStep({ data }: { data: Joining }) {
   );
 }
 
-function IdeoStep({ data }: { data: Joining }) {
+function IdeoStep({ data, empId, onSaved }: { data: Joining; empId: EmployeeId; onSaved: (id: EmployeeId) => void }) {
   const { form } = data;
   const item = find(data, "ideo_letter");
   const ref = useRef<HTMLFormElement>(null);
   const can = isOpen(form) || item?.status === "returned" || item?.status === "draft";
   useSaver(async () => {
-    if (!can) return null;
     const v = read(ref.current);
+    const value = empId.state === "open" ? v("employee_id") : "";
+    if (value) {
+      const r = await saveEmployeeId(value);
+      if (!r.ok) return r;
+      onSaved({ value, state: r.message === "saved" ? "set" : "waiting" });
+    }
+    if (!can) return null;
     const ctc = money(v("ctc"));
     if (ctc === undefined) return bad(BAD_CTC);
     return saveDetails(form.first_company, v("joined_on"), ctc);
   });
+  const hint = {
+    open: "As written in your offer letter. An admin approves it.",
+    set: "To change it, go to Settings.",
+    waiting: "Waiting for an admin to approve it.",
+    blocked: "You have a profile change waiting for an admin. Add your ID in Settings after that.",
+  }[empId.state];
   return (
     <Card className="p-5">
       <h3 className="font-semibold text-fg">IDEO Graphics letter</h3>
       <p className="mb-4 text-sm text-muted">Your latest signed offer letter or appraisal letter.</p>
-      <form ref={ref} onSubmit={(e) => e.preventDefault()} className="grid items-start gap-3 md:grid-cols-3">
+      <form ref={ref} onSubmit={(e) => e.preventDefault()} className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div>
+          <Field label="Employee ID"><Input name="employee_id" defaultValue={empId.value} disabled={empId.state !== "open"} /></Field>
+          <p className="mt-1 text-xs text-muted">{hint}</p>
+        </div>
         <Field label="Joining date at IDEO"><DateField name="joined_on" defaultValue={form.joined_on ?? ""} disabled={!can} /></Field>
         <Field label="Annual CTC in this letter (₹)"><Input name="ctc" inputMode="numeric" defaultValue={form.ideo_ctc ?? ""} disabled={!can} /></Field>
         <FileBox data={data} slot="ideo_letter" item={item} label="Signed offer or appraisal letter" details={() => ({ title: "", org: "", year: null })} />

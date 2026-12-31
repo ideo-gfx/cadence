@@ -33,6 +33,23 @@ export async function saveDetails(firstCompany: boolean, joinedOn: string, ctc: 
   return call("joining_save_details", { p_first_company: firstCompany, p_joined_on: joinedOn || null, p_ctc: ctc });
 }
 
+/**
+ * Uses the same rule as Settings: an admin approves an employee ID before it goes on the profile.
+ * Name and designation are passed unchanged; the database reads an empty one as "clear it".
+ */
+export async function saveEmployeeId(code: string): Promise<Result> {
+  const me = await getProfile();
+  if (!me) return { ok: false, message: "Sign in first." };
+  const value = code.trim();
+  if (!value || value === (me.employee_code ?? "")) return { ok: true, message: "" };
+  const supabase = await createClient();
+  const { data: pending } = await supabase.from("profile_change_requests").select("employee_code").eq("user_id", me.id).eq("state", "pending").maybeSingle();
+  if (pending?.employee_code === value) return { ok: true, message: "" };
+  const { error } = await supabase.rpc("request_profile_change", { p_name: me.full_name ?? "", p_code: value, p_designation: me.designation ?? "" });
+  if (error) return { ok: false, message: error.message };
+  return { ok: true, message: me.is_admin ? "saved" : "waiting" };
+}
+
 export async function saveCompany(id: string | null, c: { company: string; role: string; started_on: string; ended_on: string; ctc: number | null }) {
   return call("joining_save_company", {
     p_id: id, p_company: c.company, p_role: c.role, p_started_on: c.started_on || null, p_ended_on: c.ended_on || null, p_ctc: c.ctc,

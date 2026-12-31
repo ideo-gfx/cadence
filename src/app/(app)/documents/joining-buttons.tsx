@@ -14,7 +14,7 @@ function useRun() {
     try {
       const r = await action();
       setResult(r);
-      if (r.ok && reload) return window.location.reload(); // stays busy until the new page is in
+      if (r.ok && reload && !r.warn) return window.location.reload(); // stays busy until the new page is in
     } catch {
       setResult({ ok: false, message: "Couldn't save. Check your connection and try again." });
     }
@@ -22,7 +22,7 @@ function useRun() {
   }
   return { busy, result, run };
 }
-const Message = ({ r }: { r: Result | null }) => (r ? <span className={`text-xs ${r.ok ? "text-success" : "text-danger"}`}>{r.message}</span> : null);
+const Message = ({ r }: { r: Result | null }) => (r ? <span className={`text-xs ${r.ok && !r.warn ? "text-success" : "text-danger"}`}>{r.message}</span> : null);
 
 export function SendButton({ ids, label, primary }: { ids: string[]; label: string; primary?: boolean }) {
   const { busy, result, run } = useRun();

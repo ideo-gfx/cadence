@@ -81,6 +81,11 @@ export async function submitForm(consent: boolean) {
   // Letters from companies that submit drops ("first company") would otherwise stay in storage.
   const me0 = await getProfile();
   const supabase = await createClient();
+  // Any waiting profile change is enough: only one can be open at a time, so it may be blocking the ID.
+  if (me0 && !me0.employee_code) {
+    const { data: pending } = await supabase.from("profile_change_requests").select("id").eq("user_id", me0.id).eq("state", "pending").limit(1);
+    if (!pending?.length) return { ok: false, message: "Add your Employee ID on the IDEO letter step, then submit." };
+  }
   const uploaded = async () => {
     const { data } = await supabase.from("joining_items").select("storage_path").eq("user_id", me0?.id ?? "").not("storage_path", "is", null);
     return (data ?? []).map((r) => r.storage_path as string);

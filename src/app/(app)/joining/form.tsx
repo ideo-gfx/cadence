@@ -119,7 +119,7 @@ export function JoiningWizard({ data, employeeId }: { data: Joining; employeeId:
         {step === 1 && <EducationStep data={data} />}
         {step === 2 && <ExperienceStep data={data} />}
         {step === 3 && <IdeoStep data={data} empId={empId} onSaved={setEmpId} />}
-        {step === 4 && <ReviewStep data={data} goTo={go} />}
+        {step === 4 && <ReviewStep data={data} needsId={empId.state === "open"} goTo={go} />}
 
         {error && <Notice tone="danger">{error}</Notice>}
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -413,7 +413,7 @@ function IdeoStep({ data, empId, onSaved }: { data: Joining; empId: EmployeeId; 
       <p className="mb-4 text-sm text-muted">Your latest signed offer letter or appraisal letter.</p>
       <form ref={ref} onSubmit={(e) => e.preventDefault()} className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-4">
         <div>
-          <Field label="Employee ID"><Input name="employee_id" defaultValue={empId.value} disabled={empId.state !== "open"} /></Field>
+          <Field label="Employee ID (required)"><Input name="employee_id" defaultValue={empId.value} disabled={empId.state !== "open"} /></Field>
           <p className="mt-1 text-xs text-muted">{hint}</p>
         </div>
         <Field label="Joining date at IDEO"><DateField name="joined_on" defaultValue={form.joined_on ?? ""} disabled={!can} /></Field>
@@ -424,7 +424,7 @@ function IdeoStep({ data, empId, onSaved }: { data: Joining; empId: EmployeeId; 
   );
 }
 
-function ReviewStep({ data, goTo }: { data: Joining; goTo: (step: number) => void }) {
+function ReviewStep({ data, needsId, goTo }: { data: Joining; needsId: boolean; goTo: (step: number) => void }) {
   const [consent, setConsent] = useState(!!data.form.consent_at);
   const [busy, setBusy] = useState(false);
   const router = useRouter();
@@ -446,6 +446,7 @@ function ReviewStep({ data, goTo }: { data: Joining; goTo: (step: number) => voi
           <li key={name} className="flex items-center justify-between py-2.5 text-sm">
             <span>{name}</span>
             <span className="flex items-center gap-3">
+              {step === 3 && needsId && <Badge tone="warning">Employee ID missing</Badge>}
               <Badge tone={ok ? "success" : "warning"}>{ok ? "Files in" : "Files missing"}</Badge>
               <Button type="button" variant="ghost" size="sm" onClick={() => goTo(step)}>Open</Button>
             </span>
@@ -456,7 +457,7 @@ function ReviewStep({ data, goTo }: { data: Joining; goTo: (step: number) => voi
         <Checkbox checked={consent} disabled={!!data.form.consent_at} onChange={(e) => setConsent(e.target.checked)}
           label="I confirm these documents are genuine and agree that IDEO Graphics may store them and verify my background." />
       </div>
-      <Button type="button" disabled={busy || left > 0 || !consent} onClick={async () => {
+      <Button type="button" disabled={busy || left > 0 || needsId || !consent} onClick={async () => {
         setBusy(true);
         fail("");
         try {

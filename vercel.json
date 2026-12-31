@@ -16,6 +16,7 @@
     { "path": "/api/cron/birthday-wishes", "schedule": "30 3 * * *" },
     { "path": "/api/cron/xmas-greeting", "schedule": "30 6 24 12 *" },
     { "path": "/api/cron/newyear-greeting", "schedule": "30 12 31 12 *" },
+    { "path": "/api/cron/month-end", "schedule": "30 6 * * *" },
     { "path": "/api/cron/newworkyear-greeting", "schedule": "25 4 4 1 *" }
   ]
 }

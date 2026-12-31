@@ -47,14 +47,25 @@ function Dialog({ title, onClose, children, wide }: { title: string; onClose: ()
 }
 
 /** Reads the position for check-out. Never blocks the check-out: a refusal or a timeout is recorded as "not shared". */
+/**
+ * Reads the position. Laptops often can't give a high-accuracy fix (no GPS), so a
+ * failure that isn't a blocked permission is retried once with the coarser
+ * Wi-Fi/network fix, which is plenty for Office vs Work from home.
+ */
+function locate(): Promise<GeolocationPosition | GeolocationPositionError> {
+  const once = (o: PositionOptions) =>
+    new Promise<GeolocationPosition | GeolocationPositionError>((resolve) => navigator.geolocation.getCurrentPosition(resolve, resolve, o));
+  return once({ enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }).then((r) =>
+    "code" in r && r.code !== r.PERMISSION_DENIED ? once({ enableHighAccuracy: false, timeout: 20000, maximumAge: 120000 }) : r,
+  );
+}
+
 function readPlace(): Promise<PlaceInput> {
   if (typeof navigator === "undefined" || !("geolocation" in navigator)) return Promise.resolve({ location: "unavailable" });
-  return new Promise((resolve) =>
-    navigator.geolocation.getCurrentPosition(
-      (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, location: "ok" }),
-      (err) => resolve({ location: err.code === err.PERMISSION_DENIED ? "denied" : "unavailable" }),
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 },
-    ),
+  return locate().then((r) =>
+    "code" in r
+      ? { location: r.code === r.PERMISSION_DENIED ? "denied" : "unavailable" }
+      : { lat: r.coords.latitude, lng: r.coords.longitude, accuracy: r.coords.accuracy, location: "ok" },
   );
 }
 
@@ -113,17 +124,13 @@ export function CheckInButton({ checkedIn, checkedOut, offReason, dateLabel, lea
       return;
     }
     start(async () => {
-      const outcome = await new Promise<Parameters<typeof checkIn>[0]>((resolve) =>
-        navigator.geolocation.getCurrentPosition(
-          (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, location: "ok" }),
-          (err) => {
-            if (err.code === err.PERMISSION_DENIED)
-              setHint("Location is blocked. To turn it on, tap the lock icon in the address bar, set Location to Allow, then reload. Your manager will see that location wasn't shared.");
-            resolve({ location: err.code === err.PERMISSION_DENIED ? "denied" : "unavailable" });
-          },
-          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
-        ),
-      );
+      const r = await locate();
+      if ("code" in r && r.code === r.PERMISSION_DENIED)
+        setHint("Location is blocked. To turn it on, tap the lock icon in the address bar, set Location to Allow, then reload. Your manager will see that location wasn't shared.");
+      const outcome: Parameters<typeof checkIn>[0] =
+        "code" in r
+          ? { location: r.code === r.PERMISSION_DENIED ? "denied" : "unavailable" }
+          : { lat: r.coords.latitude, lng: r.coords.longitude, accuracy: r.coords.accuracy, location: "ok" };
       setMsg(await checkIn(outcome));
     });
   };
@@ -395,15 +402,13 @@ export function MarkLocation({ tone = "warning" }: { tone?: "warning" | "neutral
       return;
     }
     start(async () => {
-      const pos = await new Promise<GeolocationPosition | GeolocationPositionError>((resolve) =>
-        navigator.geolocation.getCurrentPosition(resolve, resolve, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }),
-      );
+      const pos = await locate();
       if ("code" in pos) {
         setAsk(false);
         setMsg(
           pos.code === pos.PERMISSION_DENIED
             ? "Location is blocked. Tap the lock icon in the address bar, set Location to Allow, then try again."
-            : "Couldn't get your location. Try again.",
+            : "Couldn't get your location. Check that your device's location service is on and you're online, then try again.",
         );
         return;
       }

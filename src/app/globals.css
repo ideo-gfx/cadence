@@ -286,6 +286,8 @@ html[data-splash="1"] .splash {
   background: linear-gradient(90deg, #b92d63, var(--ny-gold));
 }
 .ny-glow {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 50%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 50%, transparent);
   background:
     radial-gradient(ellipse 70% 100% at 70% 0%, light-dark(rgba(232, 200, 114, 0.2), rgba(232, 200, 114, 0.16)), transparent 70%),
     radial-gradient(ellipse 50% 100% at 10% 0%, rgba(185, 45, 99, 0.16), transparent 70%);

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { esc, isTestAccount, sendEach, sendEmail, sendWithCc, siteUrl } from "./email";
 import { xmasEmail } from "./xmas-email";
+import { newYearEmail } from "./newyear-email";
 import { birthdayEmail } from "./birthday-email";
 import { mailButton, mailLayout, mailRows, mailStats, mailStat } from "./email-template";
 import { buildReport } from "./report";
@@ -11,7 +12,7 @@ import { runChecklistJob } from "./checklists";
 // Scheduled jobs. Each runs at most once per date and kind (report_runs).
 // Pass the service-role client: these read and stamp everyone's days.
 
-export type JobKind = "report" | "reminder_people" | "reminder_managers" | "digest_people" | "offboard" | "leave-auto-approve" | "tickets-cleanup" | "checklists" | "birthday_wishes" | "xmas_greeting";
+export type JobKind = "report" | "reminder_people" | "reminder_managers" | "digest_people" | "offboard" | "leave-auto-approve" | "tickets-cleanup" | "checklists" | "birthday_wishes" | "xmas_greeting" | "newyear_greeting";
 export type JobResult = { kind: JobKind; date: string; status: "done" | "skipped"; detail: string };
 
 /** Claims today's run, or returns false if it already ran. */
@@ -352,6 +353,19 @@ export async function xmasGreeting(db: SupabaseClient, today: string): Promise<J
   const to = (people ?? []).filter((p) => p.email && !isTestAccount(p.email as string));
   const res = await sendEach(to.map((p) => ({ to: p.email as string, ...xmasEmail(p.full_name as string | null) })));
   if (res.error) console.error(`[xmas] stopped after ${res.sent.length}: ${res.error}`);
+  await finish(db, today, kind, res.sent.length > 0, res.sent.length);
+  return { kind, date: today, status: "done", detail: res.sent.length ? `Sent ${res.sent.length} of ${to.length} greeting(s)${res.error ? `; stopped: ${res.error}` : ""}.` : `Not sent (${res.error ?? "email is off"}).` };
+}
+
+/** 6 PM IST on 31 Dec 2026: the New Year greeting to every active person (one mail each, no Cc). Runs once (report_runs), GA only. */
+export async function newYearGreeting(db: SupabaseClient, today: string): Promise<JobResult> {
+  const kind = "newyear_greeting";
+  if (today !== "2026-12-31") return skip(kind, today, "Only sends on 31 Dec 2026.");
+  if (!(await claim(db, today, kind))) return skip(kind, today, "Already sent.");
+  const { data: people } = await db.from("profiles").select("email, full_name").eq("active", true);
+  const to = (people ?? []).filter((p) => p.email && !isTestAccount(p.email as string));
+  const res = await sendEach(to.map((p) => ({ to: p.email as string, ...newYearEmail(p.full_name as string | null) })));
+  if (res.error) console.error(`[newyear] stopped after ${res.sent.length}: ${res.error}`);
   await finish(db, today, kind, res.sent.length > 0, res.sent.length);
   return { kind, date: today, status: "done", detail: res.sent.length ? `Sent ${res.sent.length} of ${to.length} greeting(s)${res.error ? `; stopped: ${res.error}` : ""}.` : `Not sent (${res.error ?? "email is off"}).` };
 }

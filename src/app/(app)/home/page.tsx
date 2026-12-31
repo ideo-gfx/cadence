@@ -10,7 +10,7 @@ import { loadJoining } from "@/lib/joining";
 import type { Bgv } from "@/lib/vault";
 import { createClient, getProfile } from "@/lib/supabase/server";
 import { dayOffReason, formatDay, teamToday } from "@/lib/workday";
-import { HomeView } from "./view";
+import { HomeView, NewYearBackdrop } from "./view";
 
 const firstName = (name: string | null, email: string) => (name || email).split(/[ @]/)[0];
 const greeting = () => {
@@ -56,8 +56,14 @@ export default async function HomePage() {
       description={`${dateLabel} · Office hours ${hoursText} · ${levelLabel[h.level]}`}
     >
       {intro && <NewYearIntro />}
+      <div className={newYear ? "ny relative" : undefined}>
+      {/* The theme's glow sits behind everything on the page, including the verification card. */}
+      {newYear && <NewYearBackdrop />}
+      <div className="relative">
       {showBgv && <div className="mb-4"><BgvProgress data={joining} bgv={bgv} /></div>}
       <HomeView newYear={newYear} h={h} leave={leave} offToday={offToday} dateLabel={dateLabel} hoursText={hoursText} lateAfter={lateAfter} />
+      </div>
+      </div>
     </AppShell>
   );
 }

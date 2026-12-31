@@ -11,7 +11,7 @@ const CONFETTI: [number, number, string][] = [
 ];
 function Confetti() {
   return (
-    <svg aria-hidden className="pointer-events-none absolute inset-0 size-full opacity-55" preserveAspectRatio="none" viewBox="0 0 100 100">
+    <svg aria-hidden className="pointer-events-none absolute inset-0 size-full opacity-30" preserveAspectRatio="none" viewBox="0 0 100 100">
       {CONFETTI.map(([x, y, c], i) => (
         <rect key={i} x={x} y={y} width={1.1} height={2.2} rx={0.3} fill={c} transform={`rotate(${(i * 47) % 180} ${x} ${y})`} />
       ))}
@@ -19,9 +19,9 @@ function Confetti() {
   );
 }
 
-function NewYearBackdrop() {
+export function NewYearBackdrop() {
   const burst = (cx: number, cy: number, r: number, color: string) => (
-    <g stroke={color} strokeWidth="1" strokeLinecap="round" fill="none" opacity="0.5">
+    <g stroke={color} strokeWidth="1" strokeLinecap="round" fill="none" opacity="0.35">
       {Array.from({ length: 14 }).map((_, i) => {
         const a = (i / 14) * Math.PI * 2;
         return <line key={i} x1={cx + Math.cos(a) * r * 0.45} y1={cy + Math.sin(a) * r * 0.45} x2={cx + Math.cos(a) * r} y2={cy + Math.sin(a) * r} />;
@@ -317,12 +317,9 @@ export function HomeView({ newYear = false, h, offToday, leave = null, dateLabel
   }
 
   return (
-    <div className={newYear ? "ny relative" : undefined}>
-      {newYear && <NewYearBackdrop />}
-      <div className="relative space-y-4">
-        {banner}
-        {body}
-      </div>
+    <div className="space-y-4">
+      {banner}
+      {body}
     </div>
   );
 }

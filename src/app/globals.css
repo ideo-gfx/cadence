@@ -321,3 +321,17 @@ html[data-splash="1"] .splash {
 }
 
 .ny-intro-off { animation: ny-intro-out 0.5s ease 1.3s forwards; }
+
+/* New Year string lights, sparkles and a slow gold burst on Home. */
+.ny-lights { position: fixed; inset: 0 0 auto 0; z-index: 5; display: flex; justify-content: space-between; padding: 6px 12px 0; pointer-events: none; }
+.ny-bulb { width: 8px; height: 8px; border-radius: 9999px; box-shadow: 0 0 10px 2px currentColor; animation: ny-twinkle 1.8s ease-in-out infinite; }
+@keyframes ny-twinkle { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+.ny-spark { position: absolute; font-size: 18px; opacity: 0; animation: ny-spark 2.6s ease-in-out infinite; }
+@keyframes ny-spark { 0%, 100% { opacity: 0; transform: scale(0.4) rotate(0); } 50% { opacity: 0.9; transform: scale(1.1) rotate(45deg); } }
+.ny-slow-burst { position: absolute; transform-origin: center; animation: ny-slow-burst 4.5s cubic-bezier(0.2, 0.7, 0.3, 1) 0.5s infinite; opacity: 0; }
+@keyframes ny-slow-burst { 0% { transform: scale(0.1); opacity: 0; } 12% { opacity: 0.9; } 70% { opacity: 0.6; } 100% { transform: scale(1.05); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .ny-bulb, .ny-spark, .ny-slow-burst { animation: none; }
+  .ny-bulb { opacity: 0.8; }
+  .ny-spark, .ny-slow-burst { display: none; }
+}

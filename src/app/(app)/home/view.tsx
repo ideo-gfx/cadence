@@ -19,6 +19,18 @@ function Confetti() {
   );
 }
 
+const BULB_COLORS = ["#d44784", "#e8c872", "#8ea5ff", "#b92d63", "#ff8a5c"];
+/** A string of twinkling lights along the top of the window (behind the side nav). */
+export function NewYearLights() {
+  return (
+    <div aria-hidden className="ny-lights">
+      {Array.from({ length: 40 }).map((_, i) => (
+        <span key={i} className="ny-bulb" style={{ background: BULB_COLORS[i % 5], color: BULB_COLORS[i % 5], animationDelay: `${(i * 0.23) % 2}s`, marginTop: Math.round(Math.sin(i * 0.5) * 3 + 3) }} />
+      ))}
+    </div>
+  );
+}
+
 export function NewYearBackdrop() {
   const burst = (cx: number, cy: number, r: number, color: string) => (
     <g stroke={color} strokeWidth="1" strokeLinecap="round" fill="none" opacity="0.35">
@@ -32,6 +44,17 @@ export function NewYearBackdrop() {
     <div aria-hidden className="ny-glow pointer-events-none absolute inset-x-0 -top-28 h-80 overflow-hidden">
       <svg className="absolute right-0 top-0 h-full w-[60%]" viewBox="0 0 300 120" preserveAspectRatio="xMaxYMin slice">
         {burst(185, 50, 36, "#d44784")}{burst(120, 62, 22, "#e8c872")}{burst(235, 40, 18, "#8ea5ff")}
+      </svg>
+      {[[8, 30], [30, 20], [58, 36], [76, 18], [92, 42]].map(([x, y], i) => (
+        <span key={i} className="ny-spark" style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${i * 0.4}s`, color: i % 2 ? "#e8c872" : "#f2a0c0" }}>✦</span>
+      ))}
+      <svg className="ny-slow-burst" style={{ right: "6%", top: "28%" }} width="150" height="150" viewBox="-50 -50 100 100">
+        {Array.from({ length: 24 }).map((_, i) => {
+          const a = (i / 24) * Math.PI * 2;
+          const r = i % 2 ? 40 : 50;
+          return <line key={i} x1={Math.cos(a) * 17} y1={Math.sin(a) * 17} x2={Math.cos(a) * r} y2={Math.sin(a) * r} stroke="#e8c872" strokeWidth="1.6" strokeLinecap="round" />;
+        })}
+        <circle r="2" fill="#e8c872" />
       </svg>
       <svg className="absolute inset-0 size-full opacity-60" preserveAspectRatio="none" viewBox="0 0 100 50">
         {CONFETTI.map(([x, y, c], i) => (

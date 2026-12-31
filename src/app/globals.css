@@ -317,3 +317,5 @@ html[data-splash="1"] .splash {
 @media (prefers-reduced-motion: reduce) {
   .ny-intro { display: none; }
 }
+
+.ny-intro-off { animation: ny-intro-out 0.5s ease 1.3s forwards; }

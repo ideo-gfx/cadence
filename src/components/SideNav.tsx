@@ -4,7 +4,8 @@ import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { NAV_COOKIE } from "./navCookie";
-import { NEWYEAR_COOKIE } from "@/lib/newyear";
+import { NEWYEAR_COOKIE, NEWYEAR_SEEN_COOKIE } from "@/lib/newyear";
+import { NewYearIntro } from "./NewYearIntro";
 import { Badge, Icon, Logo, RhythmMark, cx, type IconName } from "./ui";
 
 export type NavIcon =
@@ -79,11 +80,18 @@ export function SideNav({
 }) {
   const router = useRouter();
   const [nyOn, setNyOn] = useState(newYear !== "off");
+  // Switching the theme plays the dark opening (or a short goodbye) over the page while Home reloads underneath.
+  const [playing, setPlaying] = useState<null | { mode: "on" | "off"; n: number }>(null);
   const toggleNewYear = () => {
     const next = !nyOn;
     setNyOn(next);
     document.cookie = `${NEWYEAR_COOKIE}=${next ? "on" : "off"}; path=/; max-age=1209600; samesite=lax`;
-    router.refresh();
+    // Mark the opening as seen so the server doesn't play it a second time.
+    document.cookie = `${NEWYEAR_SEEN_COOKIE}=1; path=/; max-age=1209600; samesite=lax`;
+    setPlaying({ mode: next ? "on" : "off", n: Date.now() });
+    window.setTimeout(() => setPlaying(null), next ? 4900 : 1900);
+    if (pathname === "/home") router.refresh();
+    else router.push("/home");
   };
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(initiallyCollapsed);
@@ -119,6 +127,7 @@ export function SideNav({
 
   return (
     <>
+      {playing && <NewYearIntro key={playing.n} mode={playing.mode} />}
       {/* Narrow screens: a slim top bar. */}
       <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line-subtle bg-page/85 px-4 backdrop-blur sm:px-6 lg:hidden">
         <button

@@ -2,7 +2,6 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/AppShell";
 import { NAV_COOKIE } from "@/components/navCookie";
-import { NEWYEAR_COOKIE, newYearLive } from "@/lib/newyear";
 import { LockGuard } from "@/components/LockGuard";
 import { UsageTracker } from "@/components/UsageTracker";
 import { Bell } from "@/components/notifications/Bell";
@@ -28,7 +27,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       data-nav={collapsed ? "collapsed" : "expanded"}
       className="group/frame min-h-screen bg-page transition-[padding] duration-200 lg:pl-60 lg:data-[nav=collapsed]:pl-16"
     >
-      <AppHeader profile={profile} collapsed={collapsed} newYear={newYearLive() ? ((await cookies()).get(NEWYEAR_COOKIE)?.value === "off" ? "off" : "on") : undefined} hasChecklist={(listCount ?? 0) > 0} />
+      <AppHeader profile={profile} collapsed={collapsed} hasChecklist={(listCount ?? 0) > 0} />
       {/* One bell: pinned inside the top bar on phones, in the page's top right on wide screens. */}
       <div className="lg:flex lg:justify-end lg:px-10 lg:pt-4">
         <div className="fixed right-4 top-[10px] z-[25] sm:right-6 lg:static">

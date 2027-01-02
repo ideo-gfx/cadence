@@ -8,7 +8,7 @@ import { SideNav, type NavSection } from "./SideNav";
 const homeLabel = { employee: "Timesheets", manager: "Team", executive: "Reports" } as const;
 
 /** The side navigation. Rendered once by the (app) layout so it doesn't reload between screens. */
-export function AppHeader({ profile, collapsed = false, hasChecklist = false, newYear }: { profile: Profile; collapsed?: boolean; hasChecklist?: boolean; newYear?: "on" | "off" }) {
+export function AppHeader({ profile, collapsed = false, hasChecklist = false }: { profile: Profile; collapsed?: boolean; hasChecklist?: boolean }) {
   const work: NavSection["items"] = [{ href: "/home", label: "Home", icon: "home" }];
   if (profile.role !== "executive") work.push({ href: "/entry", label: "Timesheets", icon: "today" });
   if (profile.role !== "employee")
@@ -70,7 +70,6 @@ export function AppHeader({ profile, collapsed = false, hasChecklist = false, ne
     <SideNav
       sections={sections}
       initiallyCollapsed={collapsed}
-      newYear={newYear}
       account={{
         name: profile.full_name || profile.email,
         email: profile.email,

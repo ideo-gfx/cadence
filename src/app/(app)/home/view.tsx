@@ -5,66 +5,6 @@ import type { HomeData, Kpi, Panel } from "@/lib/home";
 import { WORKDAY_HOURS } from "@/lib/workday";
 import { CheckInButton, MarkLocation } from "../checkin/forms";
 
-const CONFETTI: [number, number, string][] = [
-  [6, 18, "#d44784"], [14, 62, "#e8c872"], [22, 30, "#8ea5ff"], [31, 78, "#d44784"], [40, 14, "#e8c872"], [52, 70, "#8ea5ff"],
-  [60, 24, "#d44784"], [68, 82, "#e8c872"], [76, 40, "#8ea5ff"], [84, 16, "#e8c872"], [91, 66, "#d44784"], [96, 34, "#e8c872"],
-];
-function Confetti() {
-  return (
-    <svg aria-hidden className="pointer-events-none absolute inset-0 size-full opacity-30" preserveAspectRatio="none" viewBox="0 0 100 100">
-      {CONFETTI.map(([x, y, c], i) => (
-        <rect key={i} x={x} y={y} width={1.1} height={2.2} rx={0.3} fill={c} transform={`rotate(${(i * 47) % 180} ${x} ${y})`} />
-      ))}
-    </svg>
-  );
-}
-
-const BULB_COLORS = ["#d44784", "#e8c872", "#8ea5ff", "#b92d63", "#ff8a5c"];
-/** A string of twinkling lights along the top of the window (behind the side nav). */
-export function NewYearLights() {
-  return (
-    <div aria-hidden className="ny-lights">
-      {Array.from({ length: 40 }).map((_, i) => (
-        <span key={i} className="ny-bulb" style={{ background: BULB_COLORS[i % 5], color: BULB_COLORS[i % 5], animationDelay: `${(i * 0.23) % 2}s`, marginTop: Math.round(Math.sin(i * 0.5) * 3 + 3) }} />
-      ))}
-    </div>
-  );
-}
-
-export function NewYearBackdrop() {
-  const burst = (cx: number, cy: number, r: number, color: string) => (
-    <g stroke={color} strokeWidth="1" strokeLinecap="round" fill="none" opacity="0.35">
-      {Array.from({ length: 14 }).map((_, i) => {
-        const a = (i / 14) * Math.PI * 2;
-        return <line key={i} x1={cx + Math.cos(a) * r * 0.45} y1={cy + Math.sin(a) * r * 0.45} x2={cx + Math.cos(a) * r} y2={cy + Math.sin(a) * r} />;
-      })}
-    </g>
-  );
-  return (
-    <div aria-hidden className="ny-glow pointer-events-none absolute inset-x-0 -top-28 h-80 overflow-hidden">
-      <svg className="absolute right-0 top-0 h-full w-[60%]" viewBox="0 0 300 120" preserveAspectRatio="xMaxYMin slice">
-        {burst(185, 50, 36, "#d44784")}{burst(120, 62, 22, "#e8c872")}{burst(235, 40, 18, "#8ea5ff")}
-      </svg>
-      {[[8, 30], [30, 20], [58, 36], [76, 18], [92, 42]].map(([x, y], i) => (
-        <span key={i} className="ny-spark" style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${i * 0.4}s`, color: i % 2 ? "#e8c872" : "#f2a0c0" }}>✦</span>
-      ))}
-      <svg className="ny-slow-burst" style={{ right: "6%", top: "28%" }} width="150" height="150" viewBox="-50 -50 100 100">
-        {Array.from({ length: 24 }).map((_, i) => {
-          const a = (i / 24) * Math.PI * 2;
-          const r = i % 2 ? 40 : 50;
-          return <line key={i} x1={Math.cos(a) * 17} y1={Math.sin(a) * 17} x2={Math.cos(a) * r} y2={Math.sin(a) * r} stroke="#e8c872" strokeWidth="1.6" strokeLinecap="round" />;
-        })}
-        <circle r="2" fill="#e8c872" />
-      </svg>
-      <svg className="absolute inset-0 size-full opacity-60" preserveAspectRatio="none" viewBox="0 0 100 50">
-        {CONFETTI.map(([x, y, c], i) => (
-          <rect key={i} x={x} y={y / 2} width={0.7} height={1.6} rx={0.2} fill={c} transform={`rotate(${(i * 47) % 180} ${x} ${y / 2})`} />
-        ))}
-      </svg>
-    </div>
-  );
-}
-
 function KpiCard({ k }: { k: Kpi }) {
   return (
     <Link href={k.href} className="block">
@@ -73,7 +13,7 @@ function KpiCard({ k }: { k: Kpi }) {
         <p className="mt-2 text-2xl font-semibold tracking-tight text-fg">{k.value}</p>
         {k.progress != null && (
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-subtle">
-            <div className="kpi-bar h-full rounded-full bg-primary" style={{ width: `${Math.min(100, k.progress)}%` }} />
+            <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, k.progress)}%` }} />
           </div>
         )}
         <div className="mt-2 flex items-start justify-between gap-2 text-xs text-muted">
@@ -249,15 +189,11 @@ function Panels({ list, className = "" }: { list: Panel[]; className?: string })
 }
 
 
-export function HomeView({ newYear = false, h, offToday, leave = null, dateLabel, hoursText, lateAfter }: { newYear?: boolean; h: HomeData; leave?: "approved" | "pending" | null; offToday: string | null; dateLabel: string; hoursText: string; lateAfter: string | null }) {
+export function HomeView({ h, offToday, leave = null, dateLabel, hoursText, lateAfter }: { h: HomeData; leave?: "approved" | "pending" | null; offToday: string | null; dateLabel: string; hoursText: string; lateAfter: string | null }) {
   const mine = h.mine;
   const banner = (
-    <Card
-      className={`relative flex flex-wrap items-center gap-5 overflow-hidden p-5 ${newYear ? "border-[#c8a03c]/45" : "border-primary/30 bg-gradient-to-r from-primary-light to-surface"}`}
-      style={newYear ? { background: "linear-gradient(120deg, rgba(232,200,114,0.16), rgba(185,45,99,0.14) 55%, transparent)" } : undefined}
-    >
-      {newYear && <Confetti />}
-      <div className="relative min-w-0 flex-1 basis-72">
+    <Card className="flex flex-wrap items-center gap-5 border-primary/30 bg-gradient-to-r from-primary-light to-surface p-5">
+      <div className="min-w-0 flex-1 basis-72">
         <Eyebrow>Today</Eyebrow>
         <p className="mt-1 text-xl font-semibold text-fg">
           {mine?.check_in_at
@@ -298,7 +234,6 @@ export function HomeView({ newYear = false, h, offToday, leave = null, dateLabel
           </p>
         )}
       </div>
-      {newYear && <p className="relative text-xs font-medium tracking-[0.2em]" style={{ color: "var(--ny-gold)" }}>HAPPY 2027</p>}
       <CheckInButton checkedIn={!!mine?.check_in_at} checkedOut={!!mine?.check_out_at} offReason={offToday} leave={leave} dateLabel={dateLabel} punch={mine?.check_in_at ? { checkInAt: mine.check_in_at, breakMinutes: mine.break_minutes ?? 0, onBreakSince: mine.on_break_since ?? null } : undefined} />
     </Card>
   );
